@@ -150,9 +150,9 @@ export function toLocalInput(iso: string | Date): string {
 }
 
 export const ATT_STATUS: Record<string, { label: string; short: string; tone: "success" | "danger" | "warning" | "info" | "muted" }> = {
-  PRESENT: { label: "Присутствует", short: "Н", tone: "success" },
+  PRESENT: { label: "Присутствует", short: "П", tone: "success" },
   LATE: { label: "Опоздал", short: "О", tone: "warning" },
-  ABSENT: { label: "Отсутствует", short: "Н/Б", tone: "danger" },
+  ABSENT: { label: "Отсутствует", short: "Н", tone: "danger" },
   EXCUSED: { label: "Уважительная причина", short: "У", tone: "info" },
 };
 

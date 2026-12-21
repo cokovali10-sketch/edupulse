@@ -17,9 +17,10 @@ import {
   Users,
 } from "lucide-react";
 import { api, ATT_STATUS, errMsg, fmtDate, fmtDateTime, fmtTime, qs } from "@/lib/client";
+import { ymdInTz } from "@/lib/tz";
 import { useApi } from "@/lib/hooks";
 import { useMe } from "@/lib/me";
-import { useToast } from "@/components/providers";
+import { useI18n, useToast } from "@/components/providers";
 import {
   AttendanceBadge,
   Avatar,
@@ -72,6 +73,7 @@ function AttendanceInner() {
 
 function JournalView({ sessionId, scheduleId }: { sessionId: number | null; scheduleId: number | null }) {
   const router = useRouter();
+  const { locale } = useI18n();
   const toast = useToast();
   const { can } = useMe();
   const [detail, setDetail] = useState<any | null>(null);
@@ -82,7 +84,7 @@ function JournalView({ sessionId, scheduleId }: { sessionId: number | null; sche
   const [saving, setSaving] = useState(false);
   const [completing, setCompleting] = useState(false);
   const [confirmComplete, setConfirmComplete] = useState(false);
-  const startedRef = useRef(false);
+  const loadedKeyRef = useRef<string | null>(null);
 
   const canMark = can("attendance.mark");
   const canCorrect = can("attendance.correct");
@@ -115,10 +117,11 @@ function JournalView({ sessionId, scheduleId }: { sessionId: number | null; sche
   }, [sessionId, scheduleId, canMark, applyDetail]);
 
   useEffect(() => {
-    if (startedRef.current) return;
-    startedRef.current = true;
+    const key = `${sessionId ?? ""}:${scheduleId ?? ""}`;
+    if (loadedKeyRef.current === key) return;
+    loadedKeyRef.current = key;
     void load();
-  }, [load]);
+  }, [load, sessionId, scheduleId]);
 
   const session = detail?.session;
   const completed = session?.status === "COMPLETED";
@@ -127,7 +130,7 @@ function JournalView({ sessionId, scheduleId }: { sessionId: number | null; sche
   const dirtyMarks = useMemo(() => {
     if (!detail) return [];
     const out: { studentId: number; status: string; note: string | null }[] = [];
-    for (const mem of detail.members as any[]) {
+    for (const mem of (detail?.members ?? []) as any[]) {
       const cur = marks[mem.student_id];
       const ini = initial[mem.student_id];
       if (!cur || !cur.status) continue;
@@ -143,10 +146,11 @@ function JournalView({ sessionId, scheduleId }: { sessionId: number | null; sche
   function setNote(studentId: number, note: string) {
     setMarks((m) => ({ ...m, [studentId]: { status: m[studentId]?.status ?? null, note } }));
   }
-  function markAllPresent() {
+  function markAllStatus(status: (typeof STATUSES)[number], onlyUnmarked = false) {
     const next: Record<number, { status: string | null; note: string }> = { ...marks };
-    for (const mem of detail.members as any[]) {
-      if (!next[mem.student_id]?.status) next[mem.student_id] = { status: "PRESENT", note: next[mem.student_id]?.note ?? "" };
+    for (const mem of (detail?.members ?? []) as any[]) {
+      if (onlyUnmarked && next[mem.student_id]?.status) continue;
+      next[mem.student_id] = { status, note: next[mem.student_id]?.note ?? "" };
     }
     setMarks(next);
   }
@@ -201,7 +205,7 @@ function JournalView({ sessionId, scheduleId }: { sessionId: number | null; sche
   }
   if (!session || !detail) return null;
 
-  const unmarked = (detail.members as any[]).filter((m) => !marks[m.student_id]?.status).length;
+  const unmarked = ((detail?.members ?? []) as any[]).filter((m) => !marks[m.student_id]?.status).length;
   const counts = { PRESENT: 0, LATE: 0, ABSENT: 0, EXCUSED: 0 } as Record<string, number>;
   for (const mem of detail.members as any[]) {
     const s = marks[mem.student_id]?.status;
@@ -298,17 +302,28 @@ function JournalView({ sessionId, scheduleId }: { sessionId: number | null; sche
             </p>
           </div>
           {!readOnly && (
-            <Button variant="secondary" size="sm" onClick={markAllPresent} disabled={unmarked === 0} className="no-print">
-              Отметить всех присутствующими
-            </Button>
+            <div className="flex flex-wrap items-center gap-1.5 no-print">
+              <Button variant="secondary" size="sm" onClick={() => markAllStatus("PRESENT", true)} disabled={unmarked === 0}>
+                {locale === "kz" ? "Бос → П" : locale === "en" ? "Empty → P" : "Пустые → П"}
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => markAllStatus("PRESENT", false)}>
+                {locale === "kz" ? "Барлығы П" : locale === "en" ? "All P" : "Все П"}
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => markAllStatus("ABSENT", false)}>
+                {locale === "kz" ? "Барлығы Н" : locale === "en" ? "All A" : "Все Н"}
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => markAllStatus("EXCUSED", false)}>
+                {locale === "kz" ? "Барлығы У" : locale === "en" ? "All E" : "Все У"}
+              </Button>
+            </div>
           )}
         </div>
 
-        {detail.members.length === 0 ? (
+        {(detail?.members ?? []).length === 0 ? (
           <EmptyState icon={<Users className="h-5 w-5" />} title="В группе нет учеников" text="Добавьте учеников в группу, чтобы вести журнал посещаемости." />
         ) : (
           <div className="divide-y divide-line/8">
-            {(detail.members as any[]).map((m) => {
+            {((detail?.members ?? []) as any[]).map((m) => {
               const cur = marks[m.student_id] ?? { status: null, note: "" };
               const changed = initial[m.student_id] && (cur.status !== initial[m.student_id].status || (cur.note ?? "") !== (initial[m.student_id].note ?? ""));
               return (
@@ -393,6 +408,24 @@ function JournalView({ sessionId, scheduleId }: { sessionId: number | null; sche
         </div>
       )}
 
+      {Array.isArray(detail.corrections) && detail.corrections.length > 0 && (
+        <Card className="mt-5">
+          <h3 className="text-sm font-semibold">История корректировок</h3>
+          <p className="mt-0.5 text-xs text-muted">Все изменения отметок фиксируются в журнале аудита</p>
+          <div className="mt-3 space-y-2">
+            {detail.corrections.map((c: any) => (
+              <div key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 bg-bg-alt/60 px-3 py-2 text-xs">
+                <span className="text-ink">
+                  <span className="font-medium">{c.actor_name || "Сотрудник"}</span> · {c.meta?.studentName || `Ученик #${c.meta?.studentId ?? "—"}`}:{" "}
+                  <span className="text-muted">{c.meta?.from ?? "—"}</span> → <span className="font-semibold text-accent">{c.meta?.to ?? "—"}</span>
+                </span>
+                <span className="text-muted">{fmtDateTime(c.created_at, detail.timezone)}</span>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
       <Modal
         open={confirmComplete}
         onClose={() => !completing && setConfirmComplete(false)}
@@ -426,6 +459,7 @@ function JournalView({ sessionId, scheduleId }: { sessionId: number | null; sche
 function OverviewView() {
   const params = useSearchParams();
   const router = useRouter();
+  const { locale } = useI18n();
   const { me, can, role, loading: meLoading } = useMe();
   const tz = me?.org?.timezone || "UTC";
   const isStaff = role === "ADMIN" || role === "SUPER_ADMIN" || role === "TEACHER";
@@ -526,7 +560,43 @@ function OverviewView() {
       ) : error && !data ? (
         <ErrorState message={error} onRetry={reload} />
       ) : isSessions ? (
-        <SessionsTable items={data.items ?? []} tz={data.timezone || tz} canMark={can("attendance.mark")} onOpen={(id) => router.push(`/attendance?session=${id}`)} />
+        <div className="space-y-5">
+          {(data.items ?? []).length > 0 && (
+            <Card>
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-semibold text-ink">
+                    {locale === "kz" ? "Күндер бойынша табель-күнтізбе" : locale === "en" ? "Attendance Calendar" : "Календарь-табель по датам"}
+                  </h2>
+                  <p className="text-xs text-muted">
+                    {locale === "kz" ? "П / О / Н / У белгілеу үшін күнді басыңыз" : locale === "en" ? "Click any date to mark attendance" : "Нажмите на любую дату, чтобы сразу отметить П / О / Н / У"}
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {(data.items as any[]).slice(0, 32).map((s) => {
+                  const dateLabel = fmtDate(s.starts_at, data.timezone || tz).slice(0, 5);
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => router.push(`/attendance?session=${s.id}`)}
+                      className="flex flex-col items-start rounded-xl border border-line/15 bg-surface-2/60 px-3 py-2 text-left transition-colors hover:border-primary/50 hover:bg-primary/10"
+                    >
+                      <span className="text-xs font-semibold text-ink">{dateLabel}</span>
+                      <span className="text-[11px] text-muted">{s.group_name}</span>
+                      <span className="mt-0.5 text-[10px] font-medium text-primary">
+                        {s.marked ?? s.marked_count ?? 0}/{s.total_students ?? s.members_count ?? 0}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </Card>
+          )}
+          <AttendanceMatrix items={data.items ?? []} tz={data.timezone || tz} onOpen={(id) => router.push(`/attendance?session=${id}`)} />
+          <SessionsTable items={data.items ?? []} tz={data.timezone || tz} canMark={can("attendance.mark")} onOpen={(id) => router.push(`/attendance?session=${id}`)} />
+        </div>
       ) : role === "PARENT" && !effectiveStudent ? (
         <Card>
           <EmptyState icon={<Users className="h-5 w-5" />} title="Выберите ребёнка" text={children.loading ? "Загружаем список детей…" : (children.data?.items?.length ?? 0) === 0 ? "К вашему аккаунту пока не привязан ни один ученик. Обратитесь к администратору центра." : "Чтобы увидеть историю посещаемости, выберите ребёнка в списке выше."} />
@@ -535,6 +605,107 @@ function OverviewView() {
         <StudentHistory data={data} tz={tz} from={from} to={to} onFrom={setFrom} onTo={setTo} />
       )}
     </div>
+  );
+}
+
+function AttendanceMatrix({ items, tz, onOpen }: { items: any[]; tz: string; onOpen: (sessionId: number) => void }) {
+  const [groupData, setGroupData] = useState<{ members: any[]; marksBySession: Record<number, Record<number, string>> }>({
+    members: [],
+    marksBySession: {},
+  });
+  const [loading, setLoading] = useState(false);
+
+  const firstGroupId = items[0]?.group_id;
+  const sameGroupItems = useMemo(
+    () => items.filter((s) => s.group_id === firstGroupId).slice(0, 12).reverse(),
+    [items, firstGroupId]
+  );
+
+  useEffect(() => {
+    if (!sameGroupItems.length) return;
+    let active = true;
+    setLoading(true);
+    Promise.all(sameGroupItems.map((s) => api<any>(`/api/attendance?sessionId=${s.id}`).catch(() => null)))
+      .then((results) => {
+        if (!active) return;
+        const firstValid = results.find((r) => r?.members?.length);
+        const marksBySession: Record<number, Record<number, string>> = {};
+        results.forEach((r, idx) => {
+          if (!r?.members) return;
+          const sid = sameGroupItems[idx].id;
+          marksBySession[sid] = {};
+          for (const m of r.members) {
+            if (m.status) marksBySession[sid][m.student_id] = m.status;
+          }
+        });
+        setGroupData({ members: firstValid?.members ?? [], marksBySession });
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [sameGroupItems]);
+
+  if (!sameGroupItems.length) return null;
+
+  const iconFor = (st?: string) => {
+    if (st === "PRESENT") return <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-success/20 text-xs font-bold text-success">✓</span>;
+    if (st === "LATE") return <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-warning/20 text-xs font-bold text-warning">О</span>;
+    if (st === "ABSENT") return <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-danger/20 text-xs font-bold text-danger">✕</span>;
+    if (st === "EXCUSED") return <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-info/20 text-xs font-bold text-info">У</span>;
+    return <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-line/20 text-[10px] text-muted">—</span>;
+  };
+
+  return (
+    <Card padded={false}>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line/10 px-4 py-3 sm:px-5">
+        <div>
+          <h2 className="text-sm font-semibold text-ink">Табель-матрица · {sameGroupItems[0]?.group_name}</h2>
+          <p className="text-xs text-muted">Нажмите на любую ячейку или дату, чтобы изменить отметку</p>
+        </div>
+        {loading && <span className="text-xs text-muted">Загрузка…</span>}
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead>
+            <tr className="border-b border-line/10 text-xs text-muted">
+              <th className="sticky left-0 bg-surface-1 px-4 py-2.5 font-medium">Ученик</th>
+              {sameGroupItems.map((s) => (
+                <th key={s.id} className="px-2.5 py-2.5 text-center font-medium">
+                  <button type="button" onClick={() => onOpen(s.id)} className="hover:text-primary">
+                    {fmtDate(s.starts_at, tz).slice(0, 5)}
+                  </button>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line/8">
+            {groupData.members.length === 0 ? (
+              <tr>
+                <td colSpan={sameGroupItems.length + 1} className="px-4 py-6 text-center text-xs text-muted">
+                  {loading ? "Загружаем табель…" : "Нет данных по посещаемости для этой группы"}
+                </td>
+              </tr>
+            ) : (
+              groupData.members.map((m) => (
+                <tr key={m.student_id} className="hover:bg-surface-2/40">
+                  <td className="sticky left-0 bg-surface-1 px-4 py-2.5 font-medium text-ink">{m.full_name}</td>
+                  {sameGroupItems.map((s) => (
+                    <td key={s.id} className="px-2.5 py-2 text-center">
+                      <button type="button" onClick={() => onOpen(s.id)} title="Открыть занятие">
+                        {iconFor(groupData.marksBySession[s.id]?.[m.student_id])}
+                      </button>
+                    </td>
+                  ))}
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+    </Card>
   );
 }
 
@@ -629,8 +800,9 @@ function StudentHistory({ data, tz, from, to, onFrom, onTo }: { data: any; tz: s
   const items: any[] = data.items ?? [];
   // Client-side date filter (server returns the latest 300 records).
   const filtered = items.filter((r) => {
-    if (from && r.starts_at < new Date(from).toISOString()) return false;
-    if (to && r.starts_at > new Date(`${to}T23:59:59`).toISOString()) return false;
+    const day = ymdInTz(r.starts_at, tz);
+    if (from && day < from) return false;
+    if (to && day > to) return false;
     return true;
   });
   const shownCounts = { PRESENT: 0, ABSENT: 0, LATE: 0, EXCUSED: 0 } as Record<string, number>;

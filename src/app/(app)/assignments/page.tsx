@@ -22,12 +22,13 @@ import {
 import { api, errMsg, fmtDateTime, fmtRelative, toLocalInput } from "@/lib/client";
 import { useApi } from "@/lib/hooks";
 import { useMe } from "@/lib/me";
-import { useToast } from "@/components/providers";
+import { useI18n, useToast } from "@/components/providers";
 import {
   Avatar,
   Badge,
   Button,
   Card,
+  ConfirmDialog,
   EmptyState,
   ErrorState,
   Field,
@@ -72,18 +73,25 @@ function StaffAssignments({ canManage, canReview }: { canManage: boolean; canRev
   const params = useSearchParams();
   const router = useRouter();
   const toast = useToast();
+  const { locale } = useI18n();
   const [groupId, setGroupId] = useState("");
   const url = `/api/assignments${groupId ? `?groupId=${groupId}` : ""}`;
   const { data, error, loading, reload } = useApi<{ items: any[] }>(url);
   const groups = useApi<{ items: any[] }>("/api/groups");
-  const [openId, setOpenId] = useState<number | null>(Number(params.get("assignment")) || null);
+  const [openId, setOpenId] = useState<number | null>(Number(params.get("assignment") || params.get("open")) || null);
   const [createOpen, setCreateOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const emptyForm = { groupId: "", title: "", description: "", dueAt: "", xpReward: 20 };
+  const emptyForm = { groupId: "", title: "", description: "", resourceUrl: "", dueAt: "", xpReward: 20, isPublished: true };
   const [form, setForm] = useState(emptyForm);
-  const [edit, setEdit] = useState({ id: 0, title: "", description: "", dueAt: "", xpReward: 20, isPublished: true });
+  const [edit, setEdit] = useState({ id: 0, title: "", description: "", resourceUrl: "", dueAt: "", xpReward: 20, isPublished: true });
+
+  useEffect(() => {
+    const q = Number(params.get("assignment") || params.get("open")) || null;
+    setOpenId(q);
+  }, [params]);
 
   const open = useCallback(
     (id: number | null) => {
@@ -107,8 +115,10 @@ function StaffAssignments({ canManage, canReview }: { canManage: boolean; canRev
         groupId: Number(form.groupId),
         title: form.title,
         description: form.description || null,
+        resourceUrl: form.resourceUrl || null,
         dueAt: form.dueAt ? new Date(form.dueAt).toISOString() : null,
         xpReward: Number(form.xpReward) || 0,
+        isPublished: form.isPublished,
       });
       toast.success("Задание создано. Ученики группы получили уведомления.");
       setCreateOpen(false);
@@ -129,6 +139,7 @@ function StaffAssignments({ canManage, canReview }: { canManage: boolean; canRev
       id: a.id,
       title: a.title,
       description: a.description ?? "",
+      resourceUrl: a.resource_url ?? "",
       dueAt: a.due_at ? toLocalInput(a.due_at) : "",
       xpReward: a.xp_reward,
       isPublished: Boolean(a.is_published),
@@ -142,6 +153,7 @@ function StaffAssignments({ canManage, canReview }: { canManage: boolean; canRev
       await api.patch(`/api/assignments/${edit.id}`, {
         title: edit.title,
         description: edit.description || null,
+        resourceUrl: edit.resourceUrl || null,
         dueAt: edit.dueAt ? new Date(edit.dueAt).toISOString() : null,
         xpReward: Number(edit.xpReward) || 0,
         isPublished: edit.isPublished,
@@ -160,11 +172,11 @@ function StaffAssignments({ canManage, canReview }: { canManage: boolean; canRev
   async function remove() {
     const a = detail.data?.assignment;
     if (!a) return;
-    if (!confirm(`Удалить задание «${a.title}» вместе со всеми решениями учеников?`)) return;
     setBusy(true);
     try {
       await api.del(`/api/assignments/${a.id}`);
       toast.success("Задание удалено");
+      setConfirmDelete(false);
       setEditOpen(false);
       open(null);
       reload();
@@ -178,8 +190,8 @@ function StaffAssignments({ canManage, canReview }: { canManage: boolean; canRev
   return (
     <div className="animate-fade-up">
       <PageHeader
-        eyebrow="Обучение"
-        title="Задания"
+        eyebrow={locale === "kz" ? "Оқыту" : locale === "en" ? "Learning" : "Обучение"}
+        title={locale === "kz" ? "Тапсырмалар" : locale === "en" ? "Assignments" : "Задания"}
         sub="Домашние и практические задания групп: дедлайны, сданные решения и проверка. XP начисляется один раз при зачёте."
         actions={
           canManage ? (
@@ -294,6 +306,13 @@ function StaffAssignments({ canManage, canReview }: { canManage: boolean; canRev
           <Field label="XP за проверенное задание" hint="0–500 XP, начисляется один раз">
             <input className="input" type="number" min={0} max={500} value={form.xpReward} onChange={(e) => setForm({ ...form, xpReward: Number(e.target.value) })} />
           </Field>
+          <Field label="Ссылка на материалы (необязательно)" className="sm:col-span-2">
+            <input className="input" value={form.resourceUrl} onChange={(e) => setForm({ ...form, resourceUrl: e.target.value })} placeholder="https://..." />
+          </Field>
+          <label className="flex items-center gap-2.5 text-sm sm:col-span-2">
+            <input type="checkbox" className="h-4 w-4 accent-[rgb(var(--c-primary))]" checked={form.isPublished} onChange={(e) => setForm({ ...form, isPublished: e.target.checked })} />
+            Опубликовать сразу
+          </label>
           {formError && <div className="rounded-xl border border-danger/25 bg-danger/10 px-3.5 py-2.5 text-sm text-danger sm:col-span-2" role="alert">{formError}</div>}
         </div>
       </Modal>
@@ -308,7 +327,7 @@ function StaffAssignments({ canManage, canReview }: { canManage: boolean; canRev
         footer={
           detail.data?.assignment && canManage && !editOpen ? (
             <>
-              <Button variant="danger" icon={<Trash2 className="h-4 w-4" />} onClick={() => void remove()} disabled={busy}>Удалить</Button>
+              <Button variant="danger" icon={<Trash2 className="h-4 w-4" />} onClick={() => setConfirmDelete(true)} disabled={busy}>Удалить</Button>
               <Button variant="secondary" icon={<Pencil className="h-4 w-4" />} onClick={startEdit}>Редактировать</Button>
               <Button variant="ghost" onClick={() => { setOpenId(null); router.replace("/assignments"); }}>Закрыть</Button>
             </>
@@ -332,6 +351,7 @@ function StaffAssignments({ canManage, canReview }: { canManage: boolean; canRev
             <Field label="Описание" className="sm:col-span-2"><textarea className="input min-h-[140px]" value={edit.description} onChange={(e) => setEdit({ ...edit, description: e.target.value })} /></Field>
             <Field label="Дедлайн"><input className="input" type="datetime-local" value={edit.dueAt} onChange={(e) => setEdit({ ...edit, dueAt: e.target.value })} /></Field>
             <Field label="XP за выполнение"><input className="input" type="number" min={0} max={500} value={edit.xpReward} onChange={(e) => setEdit({ ...edit, xpReward: Number(e.target.value) })} /></Field>
+            <Field label="Ссылка на материалы" className="sm:col-span-2"><input className="input" value={edit.resourceUrl} onChange={(e) => setEdit({ ...edit, resourceUrl: e.target.value })} placeholder="https://..." /></Field>
             <label className="flex items-center gap-2.5 text-sm sm:col-span-2">
               <input type="checkbox" className="h-4 w-4 accent-[rgb(var(--c-primary))]" checked={edit.isPublished} onChange={(e) => setEdit({ ...edit, isPublished: e.target.checked })} />
               Опубликовано <span className="text-xs text-muted">(черновик виден только сотрудникам)</span>
@@ -341,12 +361,23 @@ function StaffAssignments({ canManage, canReview }: { canManage: boolean; canRev
           <DetailBody detail={detail.data} canManage={canManage} canReview={canReview} onChanged={() => { detail.reload(); reload(); }} />
         ) : null}
       </Modal>
+
+      <ConfirmDialog
+        open={confirmDelete}
+        onClose={() => !busy && setConfirmDelete(false)}
+        onConfirm={remove}
+        loading={busy}
+        title="Удалить задание?"
+        confirmLabel="Удалить"
+        message={`Удалить задание «${detail.data?.assignment?.title ?? ""}» вместе со всеми решениями учеников?`}
+      />
     </div>
   );
 }
 
 function DetailBody({ detail, canManage, canReview, onChanged }: { detail: any; canManage: boolean; canReview: boolean; onChanged: () => void }) {
   const toast = useToast();
+  const { locale } = useI18n();
   const a = detail.assignment;
   const subs: any[] = detail.submissions ?? [];
   const submitted = subs.filter((s) => s.status === "SUBMITTED");
@@ -358,6 +389,11 @@ function DetailBody({ detail, canManage, canReview, onChanged }: { detail: any; 
   return (
     <div className="space-y-5">
       {a.description && <p className="whitespace-pre-line rounded-2xl border border-line/10 bg-ink/[0.025] p-4 text-sm leading-relaxed text-muted">{a.description}</p>}
+      {a.resource_url && (
+        <a href={a.resource_url} target="_blank" rel="noopener noreferrer" className="link inline-flex items-center gap-1.5 text-sm">
+          <ExternalLink className="h-3.5 w-3.5" /> Материалы к заданию
+        </a>
+      )}
       {!a.is_published && <p className="rounded-xl border border-warning/25 bg-warning/10 px-3.5 py-2.5 text-sm text-warning">Задание в черновике — ученики его не видят.</p>}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -396,6 +432,7 @@ function DetailBody({ detail, canManage, canReview, onChanged }: { detail: any; 
 
 function SubmissionRow({ sub, assignment, canReview, onChanged }: { sub: any; assignment: any; canReview: boolean; onChanged: () => void }) {
   const toast = useToast();
+  const { locale } = useI18n();
   const [score, setScore] = useState<string>(sub.score !== null && sub.score !== undefined ? String(sub.score) : "100");
   const [feedback, setFeedback] = useState<string>(sub.feedback ?? "");
   const [busy, setBusy] = useState<"REVIEWED" | "RETURNED" | null>(null);
@@ -497,9 +534,14 @@ function StudentAssignments({ isStudent }: { isStudent: boolean }) {
   const params = useSearchParams();
   const router = useRouter();
   const { data, error, loading, reload } = useApi<{ items: any[] }>("/api/assignments");
-  const [openId, setOpenId] = useState<number | null>(Number(params.get("assignment")) || null);
+  const [openId, setOpenId] = useState<number | null>(Number(params.get("assignment") || params.get("open")) || null);
   const [filter, setFilter] = useState<"all" | "todo" | "review" | "done">("all");
   const [child, setChild] = useState("");
+
+  useEffect(() => {
+    const q = Number(params.get("assignment") || params.get("open")) || null;
+    setOpenId(q);
+  }, [params]);
 
   const items = useMemo(() => {
     const all = data?.items ?? [];
@@ -526,6 +568,7 @@ function StudentAssignments({ isStudent }: { isStudent: boolean }) {
 
   const detail = useApi<any>(openId ? `/api/assignments/${openId}` : null);
 
+  const { locale } = useI18n();
   const counts = {
     all: items.length,
     todo: items.filter((i) => !i.submission_status || i.submission_status === "RETURNED").length,
@@ -536,8 +579,8 @@ function StudentAssignments({ isStudent }: { isStudent: boolean }) {
   return (
     <div className="animate-fade-up">
       <PageHeader
-        eyebrow="Обучение"
-        title="Задания"
+        eyebrow={locale === "kz" ? "Оқыту" : locale === "en" ? "Learning" : "Обучение"}
+        title={locale === "kz" ? "Тапсырмалар" : locale === "en" ? "Assignments" : "Задания"}
         sub={isStudent ? "Задания ваших групп: сдавайте решения, следите за проверкой и получайте XP за зачтённые работы." : "Задания групп ваших детей: что сдано, что проверено и какие оценки получены."}
       />
 
@@ -637,7 +680,7 @@ function StudentAssignments({ isStudent }: { isStudent: boolean }) {
         ) : detail.error && !detail.data ? (
           <ErrorState message={detail.error} onRetry={detail.reload} />
         ) : detail.data ? (
-          <StudentDetail detail={detail.data} isStudent={isStudent} onChanged={() => { detail.reload(); reload(); }} />
+          <StudentDetail key={detail.data.assignment.id} detail={detail.data} isStudent={isStudent} onChanged={() => { detail.reload(); reload(); }} />
         ) : null}
       </Modal>
     </div>
@@ -646,6 +689,7 @@ function StudentAssignments({ isStudent }: { isStudent: boolean }) {
 
 function StudentDetail({ detail, isStudent, onChanged }: { detail: any; isStudent: boolean; onChanged: () => void }) {
   const toast = useToast();
+  const { locale } = useI18n();
   const a = detail.assignment;
   const subs: any[] = detail.submissions ?? [];
   const [content, setContent] = useState("");

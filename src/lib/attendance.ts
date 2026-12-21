@@ -219,7 +219,7 @@ export function saveAttendance(params: {
         status: mark.status,
         previous: existing?.status ?? null,
         xpAwarded: sync.awarded,
-        xpRevoked: existing != null && existing.status !== "ABSENT" && existing.status !== "EXCUSED" && mark.status !== existing.status,
+        xpRevoked: existing != null && existing.status !== "ABSENT" && existing.status !== "EXCUSED" && sync.awarded === 0 && mark.status !== existing.status,
       });
       affectedStudents.add(mark.studentId);
 
@@ -229,15 +229,16 @@ export function saveAttendance(params: {
           `SELECT p.user_id FROM parent_student_relations r JOIN parents p ON p.id = r.parent_id WHERE r.student_id = ?`,
           mark.studentId,
         );
+        const tz = get<{ timezone: string }>("SELECT timezone FROM organizations WHERE id = ?", orgId)?.timezone || "UTC";
         const when = new Date(session.starts_at);
-        const whenStr = when.toLocaleString("ru-RU", { timeZone: "UTC", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+        const whenStr = when.toLocaleString("ru-RU", { timeZone: tz, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
         for (const p of parents) {
           notifyUser({
             orgId,
             userId: p.user_id,
             type: "ABSENT",
             title: `Пропуск занятия: ${member.full_name}`,
-            body: `${member.full_name} отсутствовал(а) на занятии ${whenStr} (UTC). Свяжитесь с преподавателем, если причина уважительная.`,
+            body: `${member.full_name} отсутствовал(а) на занятии ${whenStr} (${tz}). Свяжитесь с преподавателем, если причина уважительная.`,
             dedupeKey: `absent:${attendanceId}:${p.user_id}`,
           });
         }

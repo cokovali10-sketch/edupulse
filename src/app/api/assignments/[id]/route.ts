@@ -12,6 +12,7 @@ interface AssignmentRow {
   course_id: number | null;
   title: string;
   description: string | null;
+  resource_url: string | null;
   due_at: string | null;
   xp_reward: number;
   created_by: number | null;
@@ -23,8 +24,9 @@ function loadAssignment(id: number): AssignmentRow | undefined {
   return get<AssignmentRow>("SELECT * FROM assignments WHERE id = ?", id);
 }
 
-function canStaffManage(user: SessionUser, groupId: number): boolean {
-  if (isAdmin(user)) return true;
+function canStaffManage(user: SessionUser, groupId: number, assignmentOrgId: number): boolean {
+  if (user.role === "SUPER_ADMIN") return true;
+  if (user.role === "ADMIN") return user.orgId === assignmentOrgId;
   if (user.role === "TEACHER") {
     const t = teacherOf(user.id);
     return Boolean(t && get("SELECT 1 AS x FROM groups WHERE id = ? AND teacher_id = ?", groupId, t.id));
@@ -36,8 +38,9 @@ export const GET = route<{ id: string }>({ permission: "assignments.view" }, asy
   const id = Number(params.id);
   const a = loadAssignment(id);
   if (!a) throw notFound("Задание не найдено");
+  if (user.role !== "SUPER_ADMIN" && user.orgId !== a.org_id) throw forbidden("Нет доступа к заданию другого центра");
   const group = get<{ name: string; color: string | null }>("SELECT g.name, c.color FROM groups g LEFT JOIN courses c ON c.id = g.course_id WHERE g.id = ?", a.group_id);
-  const staff = canStaffManage(user, a.group_id);
+  const staff = canStaffManage(user, a.group_id, a.org_id);
 
   if (staff) {
     const submissions = all<{
@@ -91,6 +94,7 @@ export const GET = route<{ id: string }>({ permission: "assignments.view" }, asy
 const patchSchema = z.object({
   title: z.string().trim().min(2).max(200).optional(),
   description: z.string().trim().max(5000).nullable().optional(),
+  resourceUrl: z.string().trim().max(500).nullable().optional(),
   dueAt: z.string().nullable().optional(),
   xpReward: z.coerce.number().int().min(0).max(500).optional(),
   isPublished: z.boolean().optional(),
@@ -100,7 +104,7 @@ export const PATCH = route<{ id: string }>({ permission: "assignments.manage" },
   const id = Number(params.id);
   const a = loadAssignment(id);
   if (!a) throw notFound("Задание не найдено");
-  if (!canStaffManage(user, a.group_id)) throw forbidden("Задание относится к чужой группе");
+  if (!canStaffManage(user, a.group_id, a.org_id)) throw forbidden("Задание относится к чужой группе или центру");
   const b = validate(patchSchema, await readJson(req));
   let due = a.due_at;
   if (b.dueAt !== undefined) {
@@ -109,9 +113,10 @@ export const PATCH = route<{ id: string }>({ permission: "assignments.manage" },
     else due = new Date(b.dueAt).toISOString();
   }
   run(
-    "UPDATE assignments SET title = ?, description = ?, due_at = ?, xp_reward = ?, is_published = ? WHERE id = ?",
+    "UPDATE assignments SET title = ?, description = ?, resource_url = ?, due_at = ?, xp_reward = ?, is_published = ? WHERE id = ?",
     b.title ?? a.title,
     b.description !== undefined ? b.description : a.description,
+    b.resourceUrl !== undefined ? b.resourceUrl || null : a.resource_url,
     due,
     b.xpReward ?? a.xp_reward,
     b.isPublished !== undefined ? (b.isPublished ? 1 : 0) : a.is_published,
@@ -125,7 +130,7 @@ export const DELETE = route<{ id: string }>({ permission: "assignments.manage" }
   const id = Number(params.id);
   const a = loadAssignment(id);
   if (!a) throw notFound("Задание не найдено");
-  if (!canStaffManage(user, a.group_id)) throw forbidden("Задание относится к чужой группе");
+  if (!canStaffManage(user, a.group_id, a.org_id)) throw forbidden("Задание относится к чужой группе или центру");
   run("DELETE FROM assignments WHERE id = ?", id);
   audit({ orgId: a.org_id, actorId: user.id, actorName: user.name, action: "assignment.delete", entityType: "assignment", entityId: id, meta: { title: a.title }, ip });
   return { deleted: true };

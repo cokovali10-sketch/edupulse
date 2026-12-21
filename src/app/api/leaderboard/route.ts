@@ -20,8 +20,7 @@ export const GET = route({ permission: "leaderboard.view" }, async (req, { user,
   const settings = getOrgSettings(orgId);
   if (!settings.gamification.leaderboardEnabled) return { enabled: false, reason: "disabled", rows: [], me: null };
   const staff = isAdmin(user) || user.role === "TEACHER";
-  if (!staff && !settings.gamification.publicLeaderboard) return { enabled: false, reason: "private", rows: [], me: null };
-  if (settings.gamification.leaderboardEnabled && user.role === "STUDENT" && scope === "center" && !settings.gamification.publicLeaderboard) {
+  if (!staff && scope === "center" && !settings.gamification.publicLeaderboard) {
     return { enabled: false, reason: "private", rows: [], me: null };
   }
 

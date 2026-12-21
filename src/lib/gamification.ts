@@ -432,6 +432,45 @@ export function evaluateAchievements(
   return awarded;
 }
 
+export function inferAchievementCategory(conditionType: string, explicit?: string | null): "attendance" | "learning" | "projects" | "progress" {
+  if (explicit === "attendance" || explicit === "learning" || explicit === "projects" || explicit === "progress") return explicit;
+  if (conditionType === "ATTENDANCE_COUNT" || conditionType === "ATTENDANCE_STREAK" || conditionType === "PERFECT_MONTH") return "attendance";
+  if (conditionType === "PROJECT_COUNT") return "projects";
+  if (conditionType === "XP_TOTAL" || conditionType === "LEVEL_REACHED") return "progress";
+  return "learning";
+}
+
+export function achievementProgress(studentId: number, orgId: number): Record<number, { current: number; target: number; percent: number; category: string }> {
+  const stats = getStudentStats(studentId, orgId);
+  const rows = all<{ id: number; condition_type: string; condition_value: number; category?: string | null }>(
+    "SELECT id, condition_type, condition_value, category FROM achievements WHERE org_id = ?",
+    orgId,
+  );
+  const out: Record<number, { current: number; target: number; percent: number; category: string }> = {};
+  for (const r of rows) {
+    let current = 0;
+    switch (r.condition_type) {
+      case "ATTENDANCE_COUNT": current = stats.attended; break;
+      case "ATTENDANCE_STREAK": current = stats.maxStreak; break;
+      case "FAST_MODULES": current = stats.fastModules; break;
+      case "PROJECT_COUNT": current = stats.projects; break;
+      case "PERFECT_MONTH": current = stats.perfectMonths; break;
+      case "COURSE_COUNT": current = stats.courses; break;
+      case "XP_TOTAL": current = stats.xp; break;
+      case "ASSIGNMENT_REVIEWED": current = stats.assignmentsReviewed; break;
+      case "LEVEL_REACHED": current = stats.level; break;
+    }
+    const target = Math.max(1, r.condition_value);
+    out[r.id] = {
+      current,
+      target,
+      percent: Math.min(100, Math.round((current / target) * 100)),
+      category: inferAchievementCategory(r.condition_type, r.category),
+    };
+  }
+  return out;
+}
+
 export function studentAchievements(studentId: number) {
   return all<{
     id: number;
@@ -442,9 +481,10 @@ export function studentAchievements(studentId: number) {
     description: string;
     icon: string;
     rarity: string;
+    category: string;
     xp_reward: number;
   }>(
-    `SELECT sa.id, sa.awarded_at, a.id AS achievement_id, a.code, a.name, a.description, a.icon, a.rarity, a.xp_reward
+    `SELECT sa.id, sa.awarded_at, a.id AS achievement_id, a.code, a.name, a.description, a.icon, a.rarity, a.category, a.xp_reward
      FROM student_achievements sa JOIN achievements a ON a.id = sa.achievement_id
      WHERE sa.student_id = ? ORDER BY sa.awarded_at DESC`,
     studentId,

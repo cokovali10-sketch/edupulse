@@ -16,12 +16,17 @@ import {
   ChevronRight,
   ClipboardCheck,
   ClipboardList,
+  Compass,
+  Flame,
   FolderKanban,
   GraduationCap,
   LayoutDashboard,
   LogOut,
   Menu,
   Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Search,
   Send,
   Settings,
   Sparkles,
@@ -32,8 +37,13 @@ import {
   X,
 } from "lucide-react";
 import { api, errMsg, fmtRelative, ROLE_RU } from "@/lib/client";
+import { clearMeCache } from "@/lib/me";
 import { Avatar, cn } from "@/components/ui";
-import { useTheme, useToast } from "@/components/providers";
+import { EduPulseLogo } from "@/components/brand-logo";
+import { LocaleSwitcher } from "@/components/locale-switcher";
+import { CommandCenter } from "@/components/command-center";
+import { PageTransition, ScrollProgressBar } from "@/components/motion";
+import { useI18n, useTheme, useToast } from "@/components/providers";
 
 export interface ShellUser {
   id: number;
@@ -54,6 +64,38 @@ interface NavItem {
   show: (role: string, has: (p: string) => boolean) => boolean;
 }
 
+const NAV_LOCALE: Record<string, { kz: string; en: string }> = {
+  Обзор: { kz: "Шолу", en: "Overview" },
+  Дашборд: { kz: "Дашборд", en: "Dashboard" },
+  Обучение: { kz: "Оқыту", en: "Learning" },
+  Расписание: { kz: "Сабақ кестесі", en: "Schedule" },
+  Посещаемость: { kz: "Қатысу", en: "Attendance" },
+  Задания: { kz: "Тапсырмалар", en: "Assignments" },
+  Курсы: { kz: "Курстар", en: "Courses" },
+  "Карта знаний": { kz: "Білім картасы", en: "Knowledge Map" },
+  "Live Academy": { kz: "Live Academy", en: "Live Academy" },
+  Группы: { kz: "Топтар", en: "Groups" },
+  "Мои группы": { kz: "Менің топтарым", en: "My Groups" },
+  Достижения: { kz: "Жетістіктер", en: "Achievements" },
+  Рейтинг: { kz: "Рейтинг", en: "Leaderboard" },
+  Люди: { kz: "Адамдар", en: "People" },
+  Ученики: { kz: "Оқушылар", en: "Students" },
+  "Мои дети": { kz: "Менің балаларым", en: "My Children" },
+  "Мой профиль": { kz: "Менің профилім", en: "My Profile" },
+  Преподаватели: { kz: "Оқытушылар", en: "Teachers" },
+  Пользователи: { kz: "Пайдаланушылар", en: "Users" },
+  Аналитика: { kz: "Аналитика", en: "Analytics" },
+  Отчёты: { kz: "Есептер", en: "Reports" },
+  Развитие: { kz: "Даму", en: "Growth" },
+  Портфолио: { kz: "Портфолио", en: "Portfolio" },
+  "Моё портфолио": { kz: "Менің портфолиом", en: "My Portfolio" },
+  "AI-помощник": { kz: "AI-көмекші", en: "AI Assistant" },
+  Telegram: { kz: "Telegram", en: "Telegram" },
+  Система: { kz: "Жүйе", en: "System" },
+  Настройки: { kz: "Баптаулар", en: "Settings" },
+  Профиль: { kz: "Профиль", en: "Profile" },
+};
+
 const SECTIONS: { title: string; items: NavItem[] }[] = [
   {
     title: "Обзор",
@@ -66,6 +108,8 @@ const SECTIONS: { title: string; items: NavItem[] }[] = [
       { href: "/attendance", label: "Посещаемость", icon: ClipboardCheck, show: (_r, h) => h("attendance.view") },
       { href: "/assignments", label: "Задания", icon: ClipboardList, show: (_r, h) => h("assignments.view") },
       { href: "/courses", label: "Курсы", icon: BookOpen, show: (_r, h) => h("courses.view") },
+      { href: "/knowledge-map", label: "Карта знаний", icon: Compass, show: (_r, h) => h("courses.view") },
+      { href: "/academy", label: "Live Academy", icon: Flame, show: (_r, h) => h("achievements.view") },
       { href: "/groups", label: (r) => (r === "STUDENT" ? "Мои группы" : "Группы"), icon: Users, show: (_r, h) => h("groups.view") },
       { href: "/achievements", label: "Достижения", icon: Award, show: (_r, h) => h("achievements.view") },
       { href: "/leaderboard", label: "Рейтинг", icon: Trophy, show: (_r, h) => h("leaderboard.view") },
@@ -123,13 +167,58 @@ export function AppShell({
   const pathname = usePathname();
   const router = useRouter();
   const { theme, toggle } = useTheme();
+  const { t } = useI18n();
   const toast = useToast();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
   const [menu, setMenu] = useState<"notif" | "user" | null>(null);
+  const [notifFilter, setNotifFilter] = useState<"all" | "unread">("all");
   const [notifs, setNotifs] = useState<NotifItem[]>([]);
   const [unread, setUnread] = useState(initialUnread);
   const [notifLoading, setNotifLoading] = useState(false);
+  const [fx3d, setFx3d] = useState(true);
   const topbarRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    try {
+      setCollapsed(localStorage.getItem("edupulse-sidebar-collapsed") === "1");
+      setFx3d(localStorage.getItem("edupulse-3d") !== "off");
+    } catch {
+      /* ignore */
+    }
+    const onGlobalKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCmdOpen((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", onGlobalKey);
+    return () => window.removeEventListener("keydown", onGlobalKey);
+  }, []);
+
+  function toggle3d() {
+    const next = !fx3d;
+    setFx3d(next);
+    try {
+      localStorage.setItem("edupulse-3d", next ? "on" : "off");
+    } catch {
+      /* ignore */
+    }
+    toast.toast(next ? "3D-сцены включены (обновите при необходимости)" : "3D-сцены отключены для экономии заряда");
+  }
+
+  function toggleCollapsed() {
+    setCollapsed((c) => {
+      const next = !c;
+      try {
+        localStorage.setItem("edupulse-sidebar-collapsed", next ? "1" : "0");
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  }
 
   const permSet = useMemo(() => new Set(permissions), [permissions]);
   const has = useCallback((p: string) => permSet.has(p), [permSet]);
@@ -141,7 +230,7 @@ export function AppShell({
       setNotifs(res.items);
       setUnread(res.unread);
     } catch {
-      /* silent polling failure */
+      /* silent polling */
     } finally {
       setNotifLoading(false);
     }
@@ -163,7 +252,10 @@ export function AppShell({
       if (topbarRef.current && !topbarRef.current.contains(e.target as Node)) setMenu(null);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMenu(null);
+      if (e.key === "Escape") {
+        setMenu(null);
+        setMobileOpen(false);
+      }
     };
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
@@ -175,6 +267,7 @@ export function AppShell({
 
   async function logout() {
     try {
+      clearMeCache();
       await api.post("/api/auth/logout");
       router.replace("/login");
       router.refresh();
@@ -193,239 +286,392 @@ export function AppShell({
     }
   }
 
-  const nav = (
-    <div className="flex h-full flex-col">
-      <Link href="/dashboard" className="flex items-center gap-2.5 px-5 pt-5 pb-4" onClick={() => setMobileOpen(false)}>
-        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-secondary text-white shadow-glow">
-          <Sparkles className="h-5 w-5" />
-        </span>
-        <span className="font-display text-lg font-bold tracking-tight">EduPulse</span>
-        {user.isDemo && <span className="badge bg-warning/15 text-warning">demo</span>}
-      </Link>
+  const { locale } = useI18n();
+  const visibleSections = useMemo(
+    () =>
+      SECTIONS.map((s) => ({
+        ...s,
+        items: s.items.filter((i) => i.show(user.role, has)),
+      })).filter((s) => s.items.length > 0),
+    [user.role, has],
+  );
 
-      <nav className="no-scrollbar flex-1 space-y-5 overflow-y-auto px-3 pb-4">
-        {SECTIONS.map((sec) => {
-          const visible = sec.items.filter((it) => it.show(user.role, has));
-          if (visible.length === 0) return null;
-          return (
-            <div key={sec.title}>
-              <p className="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted/80">{sec.title}</p>
-              <div className="space-y-0.5">
-                {visible.map((it) => {
-                  const active = pathname === it.href || pathname.startsWith(`${it.href}/`);
-                  const label = typeof it.label === "function" ? it.label(user.role) : it.label;
-                  const Icon = it.icon;
-                  return (
+  const sidebarBody = (isCompact: boolean, isMobile = false) => (
+    <div className="glass-nav flex h-full flex-col">
+      <div className={cn("flex h-16 shrink-0 items-center border-b border-border/80", isCompact ? "justify-center px-2" : "justify-between px-4")}>
+        <Link href="/dashboard" className="overflow-hidden">
+          <EduPulseLogo variant={isCompact ? "compact" : "full"} subtitle={user.orgName || "Образовательный центр"} />
+        </Link>
+        {isMobile ? (
+          <button type="button" className="btn-icon" onClick={() => setMobileOpen(false)} aria-label="Закрыть меню">
+            <X className="h-5 w-5" />
+          </button>
+        ) : (
+          !isCompact && (
+            <button
+              type="button"
+              onClick={toggleCollapsed}
+              className="btn-icon hidden lg:inline-flex"
+              title="Свернуть боковую панель"
+              aria-label="Свернуть боковую панель"
+            >
+              <PanelLeftClose className="h-4 w-4" />
+            </button>
+          )
+        )}
+      </div>
+
+      {isCompact && !isMobile && (
+        <div className="flex justify-center border-b border-border/60 py-2">
+          <button
+            type="button"
+            onClick={toggleCollapsed}
+            className="btn-icon"
+            title="Развернуть боковую панель"
+            aria-label="Развернуть боковую панель"
+          >
+            <PanelLeftOpen className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      <nav className={cn("no-scrollbar flex-1 space-y-5 overflow-y-auto py-4", isCompact ? "px-2" : "px-3")} aria-label="Боковая навигация">
+        {visibleSections.map((sec) => (
+          <div key={sec.title}>
+            {!isCompact && <p className="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted/75">{locale === "ru" ? sec.title : (NAV_LOCALE[sec.title]?.[locale] ?? sec.title)}</p>}
+            <ul className="space-y-1">
+              {sec.items.map((item) => {
+                const active = pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(`${item.href}/`));
+                const rawLabel = typeof item.label === "function" ? item.label(user.role) : item.label;
+                const label = locale === "ru" ? rawLabel : (NAV_LOCALE[rawLabel]?.[locale] ?? rawLabel);
+                const Icon = item.icon;
+                return (
+                  <li key={item.href}>
                     <Link
-                      key={it.href}
-                      href={it.href}
-                      onClick={() => setMobileOpen(false)}
+                      href={item.href}
+                      title={isCompact ? label : undefined}
                       className={cn(
-                        "group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all",
-                        active ? "bg-primary/15 text-ink" : "text-muted hover:bg-ink/[0.045] hover:text-ink",
+                        "group relative flex items-center rounded-xl text-sm font-medium transition-all",
+                        isCompact ? "justify-center p-2.5" : "gap-3 px-3 py-2.5",
+                        active
+                          ? "bg-primary/12 text-ink shadow-[inset_0_0_0_1px_rgb(var(--c-primary)/0.38)]"
+                          : "text-ink-2 hover:bg-elevated/70 hover:text-ink",
                       )}
                     >
-                      {active && <motion.span layoutId="nav-active" className="absolute left-0 top-1/2 h-6 w-1 -translate-y-1/2 rounded-r-full bg-primary" transition={{ duration: 0.25 }} />}
-                      <Icon className={cn("h-[18px] w-[18px] shrink-0", active ? "text-accent" : "text-muted group-hover:text-ink")} />
-                      <span className="flex-1 truncate">{label}</span>
-                      {active && <ChevronRight className="h-3.5 w-3.5 text-accent" />}
+                      {active && (
+                        <motion.span
+                          layoutId={isMobile ? "ep-nav-active-mob" : "ep-nav-active-desk"}
+                          transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                          className="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r-full bg-gradient-to-b from-primary via-secondary to-sky shadow-[0_0_10px_rgb(var(--c-primary)/0.65)]"
+                        />
+                      )}
+                      <Icon className={cn("h-[18px] w-[18px] shrink-0 transition-transform duration-200 group-hover:scale-105", active ? "text-primary" : "text-muted group-hover:text-ink")} />
+                      {!isCompact && <span className="truncate">{label}</span>}
                     </Link>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        })}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
       </nav>
 
-      <div className="border-t border-line/10 p-3">
-        <div className="flex items-center gap-3 rounded-2xl bg-ink/[0.03] p-3">
-          <Avatar name={user.name} color={user.avatarColor} size={36} />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium">{user.name}</p>
-            <p className="truncate text-[11px] text-muted">{ROLE_RU[user.role] ?? user.role}</p>
-          </div>
-        </div>
-        {user.orgName && (
-          <p className="mt-2 flex items-center gap-1.5 truncate px-1 text-[11px] text-muted">
-            <Building2 className="h-3 w-3 shrink-0" /> {user.orgName}
-          </p>
+      <div className={cn("border-t border-border/80", isCompact ? "p-2" : "p-3")}>
+        {!isCompact && user.portfolioSlug && (
+          <Link
+            href={`/p/${user.portfolioSlug}`}
+            target="_blank"
+            className="mb-2.5 flex items-center justify-between rounded-xl border border-primary/30 bg-primary/10 px-3 py-2 text-xs font-medium text-accent transition-all hover:bg-primary/15"
+          >
+            <span>Публичное портфолио</span>
+            <ChevronRight className="h-3.5 w-3.5" />
+          </Link>
         )}
+        <Link
+          href="/profile"
+          title={isCompact ? `${user.name} (${ROLE_RU[user.role] || user.role})` : undefined}
+          className={cn(
+            "flex items-center rounded-xl border border-border/60 bg-elevated/45 transition-colors hover:border-primary/40",
+            isCompact ? "justify-center p-2" : "gap-2.5 px-2.5 py-2",
+          )}
+        >
+          <Avatar name={user.name} color={user.avatarColor} size={32} />
+          {!isCompact && (
+            <div className="min-w-0 flex-1 leading-tight">
+              <div className="truncate text-xs font-semibold text-ink">{user.name}</div>
+              <div className="truncate text-[11px] text-muted">{ROLE_RU[user.role] || user.role}</div>
+            </div>
+          )}
+        </Link>
       </div>
     </div>
   );
 
   return (
-    <div className="min-h-screen bg-bg">
-      <div className="pointer-events-none fixed inset-0 z-0">
-        <div className="mesh absolute inset-x-0 top-0 h-[520px] opacity-60" />
-        <div className="grid-bg absolute inset-x-0 top-0 h-[520px] opacity-30 [mask-image:linear-gradient(to_bottom,black,transparent)]" />
-      </div>
-
+    <div className="relative min-h-screen w-full overflow-x-hidden bg-bg text-ink">
+      <ScrollProgressBar />
+      <div className="mesh pointer-events-none fixed inset-0 z-0 opacity-75" />
       {/* Desktop sidebar */}
-      <aside className="glass fixed inset-y-0 left-0 z-40 hidden w-[264px] border-r border-line/10 lg:block">{nav}</aside>
+      <aside
+        className={cn(
+          "no-print fixed inset-y-0 left-0 z-30 hidden border-r border-border/75 transition-[width] duration-200 lg:block",
+          collapsed ? "w-[74px]" : "w-[260px]",
+        )}
+      >
+        {sidebarBody(collapsed, false)}
+      </aside>
 
       {/* Mobile drawer */}
       <AnimatePresence>
         {mobileOpen && (
-          <div className="fixed inset-0 z-[70] lg:hidden">
-            <motion.div className="absolute inset-0 bg-black/60 backdrop-blur-sm" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setMobileOpen(false)} />
+          <div className="fixed inset-0 z-50 lg:hidden">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setMobileOpen(false)}
+              className="absolute inset-0 bg-black/70 backdrop-blur-sm"
+            />
             <motion.aside
-              initial={{ x: -290 }}
+              initial={{ x: -280 }}
               animate={{ x: 0 }}
-              exit={{ x: -290 }}
-              transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-              className="glass-strong absolute inset-y-0 left-0 w-[280px] max-w-[86vw] overflow-hidden"
+              exit={{ x: -280 }}
+              transition={{ type: "spring", stiffness: 360, damping: 34 }}
+              className="relative z-10 h-full w-[272px] border-r border-border bg-sidebar shadow-soft"
             >
-              <button className="btn-icon absolute right-3 top-4 z-10" onClick={() => setMobileOpen(false)} aria-label="Закрыть меню">
-                <X className="h-4 w-4" />
-              </button>
-              {nav}
+              {sidebarBody(false, true)}
             </motion.aside>
           </div>
         )}
       </AnimatePresence>
 
-      <div className="relative z-10 flex min-h-screen flex-col lg:pl-[264px]">
-        {/* Topbar */}
-        <header className="glass sticky top-0 z-30 border-b border-line/10">
-          <div ref={topbarRef} className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-            <div className="flex items-center gap-2">
-              <button className="btn-icon lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Открыть меню">
-                <Menu className="h-5 w-5" />
-              </button>
-              <span className="hidden items-center gap-2 text-sm text-muted sm:flex">
-                <span className="font-medium text-ink">{user.orgName || "EduPulse"}</span>
-                <span className="text-muted/50">/</span>
-                <span>{ROLE_RU[user.role] ?? user.role}</span>
-              </span>
+      {/* Main area */}
+      <div className={cn("flex min-h-screen flex-col transition-[padding] duration-200", collapsed ? "lg:pl-[74px]" : "lg:pl-[260px]")}>
+        <header
+          ref={topbarRef}
+          className="no-print sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-border/80 bg-bg/85 px-4 backdrop-blur-xl sm:px-6"
+        >
+          <div className="flex min-w-0 items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setMobileOpen(true)}
+              className="btn-icon lg:hidden"
+              aria-label="Открыть меню"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+            <div className="hidden items-center gap-2 text-xs text-muted sm:flex">
+              <Building2 className="h-3.5 w-3.5 text-accent" />
+              <span className="truncate font-medium text-ink">{user.orgName || "EduPulse"}</span>
+              <span className="text-border">/</span>
+              <span className="rounded-md bg-elevated px-2 py-0.5 text-[11px] font-medium text-muted">{ROLE_RU[user.role] || user.role}</span>
             </div>
+          </div>
 
-            <div className="flex items-center gap-1">
-              <button className="btn-icon" onClick={toggle} aria-label="Переключить тему" title="Переключить тему">
-                {theme === "dark" ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
-              </button>
+          <div className="relative flex items-center gap-1.5 sm:gap-2">
+            <LocaleSwitcher className="hidden sm:inline-flex" />
+            <button
+              type="button"
+              onClick={() => setCmdOpen(true)}
+              className="surface-solid flex h-9 items-center gap-2 rounded-xl px-2.5 text-xs text-muted transition-colors hover:border-primary/45 hover:text-ink sm:px-3"
+              aria-label="Глобальный поиск и команды"
+            >
+              <Search className="h-3.5 w-3.5 text-primary" />
+              <span className="hidden md:inline">{t("search_placeholder")}</span>
+              <span className="kbd hidden sm:inline">Ctrl+K</span>
+            </button>
+            <button
+              type="button"
+              onClick={toggle}
+              className="btn-icon"
+              aria-label={theme === "dark" ? "Включить светлую тему" : "Включить тёмную тему"}
+              title={theme === "dark" ? "Светлая тема" : "Тёмная тема"}
+            >
+              {theme === "dark" ? <Sun className="h-4 w-4 text-warning" /> : <Moon className="h-4 w-4 text-primary" />}
+            </button>
 
-              {/* Notifications */}
-              <div className="relative">
-                <button
-                  className="btn-icon relative"
-                  onClick={() => {
-                    const next = menu === "notif" ? null : "notif";
-                    setMenu(next);
-                    if (next) void loadNotifs();
-                  }}
-                  aria-label={`Уведомления${unread ? `, непрочитанных: ${unread}` : ""}`}
-                  aria-expanded={menu === "notif"}
+            <button
+              type="button"
+              onClick={() => {
+                setMenu(menu === "notif" ? null : "notif");
+                void loadNotifs();
+              }}
+              className="btn-icon relative"
+              aria-label="Уведомления"
+            >
+              <Bell className="h-4 w-4" />
+              {unread > 0 && (
+                <span className="absolute right-1.5 top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-white">
+                  {unread > 9 ? "9+" : unread}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMenu(menu === "user" ? null : "user")}
+              className="flex items-center gap-2 rounded-xl border border-transparent p-1 pr-2 transition-colors hover:border-border hover:bg-elevated/60"
+            >
+              <Avatar name={user.name} color={user.avatarColor} size={30} />
+              <span className="hidden max-w-[140px] truncate text-xs font-medium text-ink sm:inline">{user.name}</span>
+            </button>
+
+            {/* Notifications popover */}
+            <AnimatePresence>
+              {menu === "notif" && (
+                <motion.div
+                  initial={{ opacity: 0, y: 6, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 6, scale: 0.98 }}
+                  className="glass-strong absolute right-0 top-12 z-40 w-[calc(100vw-2rem)] max-w-sm rounded-2xl p-4 shadow-soft"
                 >
-                  <Bell className="h-[18px] w-[18px]" />
-                  {unread > 0 && (
-                    <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[9px] font-bold text-white">
-                      {unread > 99 ? "99+" : unread}
-                    </span>
-                  )}
-                </button>
-                <AnimatePresence>
-                  {menu === "notif" && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 8, scale: 0.97 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: 6, scale: 0.97 }}
-                      transition={{ duration: 0.16 }}
-                      className="glass-strong absolute right-0 top-12 z-50 w-[min(92vw,380px)] overflow-hidden rounded-2xl shadow-soft"
-                    >
-                      <div className="flex items-center justify-between border-b border-line/10 px-4 py-3">
-                        <p className="text-sm font-semibold">Уведомления</p>
-                        <button className="text-xs text-primary hover:text-accent disabled:opacity-50" disabled={unread === 0} onClick={() => void markRead()}>
-                          Прочитать все
+                  <div className="mb-3 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-semibold">Уведомления</span>
+                      <div className="flex rounded-lg border border-border/80 bg-bg-alt/70 p-0.5 text-[10px]">
+                        <button
+                          type="button"
+                          onClick={() => setNotifFilter("all")}
+                          className={cn("rounded-md px-2 py-0.5", notifFilter === "all" ? "bg-primary text-on-primary" : "text-muted")}
+                        >
+                          Все
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setNotifFilter("unread")}
+                          className={cn("rounded-md px-2 py-0.5", notifFilter === "unread" ? "bg-primary text-on-primary" : "text-muted")}
+                        >
+                          Новые
                         </button>
                       </div>
-                      <div className="max-h-[min(60vh,420px)] overflow-y-auto">
-                        {notifLoading && notifs.length === 0 ? (
-                          <div className="space-y-2 p-4">
-                            <div className="skeleton h-12" />
-                            <div className="skeleton h-12" />
+                    </div>
+                    {unread > 0 && (
+                      <button type="button" onClick={() => markRead()} className="inline-flex items-center gap-1 text-xs text-accent hover:underline">
+                        <Check className="h-3.5 w-3.5" />
+                        Все
+                      </button>
+                    )}
+                  </div>
+                  <div className="max-h-80 space-y-2 overflow-y-auto pr-1">
+                    {notifLoading && notifs.length === 0 ? (
+                      <p className="py-6 text-center text-xs text-muted">Загрузка…</p>
+                    ) : notifs.filter((n) => notifFilter === "all" || !n.read_at).length === 0 ? (
+                      <p className="py-6 text-center text-xs text-muted">Уведомлений нет</p>
+                    ) : (
+                      notifs
+                        .filter((n) => notifFilter === "all" || !n.read_at)
+                        .map((n) => (
+                        <button
+                          key={n.id}
+                          type="button"
+                          onClick={() => !n.read_at && markRead(n.id)}
+                          className={cn(
+                            "w-full rounded-xl border p-3 text-left transition-colors",
+                            n.read_at ? "border-border/50 bg-transparent opacity-70" : "border-primary/40 bg-primary/10",
+                          )}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <span className="text-xs font-semibold text-ink">{n.title}</span>
+                            <span className="shrink-0 text-[10px] text-muted">{fmtRelative(n.created_at)}</span>
                           </div>
-                        ) : notifs.length === 0 ? (
-                          <p className="px-4 py-10 text-center text-sm text-muted">Уведомлений пока нет</p>
-                        ) : (
-                          notifs.map((n) => (
-                            <button
-                              key={n.id}
-                              type="button"
-                              onClick={() => {
-                                if (!n.read_at) void markRead(n.id);
-                              }}
-                              className={cn("flex w-full items-start gap-3 border-b border-line/8 px-4 py-3 text-left transition-colors last:border-0 hover:bg-ink/[0.035]", !n.read_at && "bg-primary/[0.06]")}
-                            >
-                              <span className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", n.read_at ? "bg-line/40" : "bg-primary")} />
-                              <span className="min-w-0 flex-1">
-                                <span className="block text-sm font-medium leading-snug">{n.title}</span>
-                                {n.body && <span className="mt-0.5 line-clamp-2 block text-xs leading-relaxed text-muted">{n.body}</span>}
-                                <span className="mt-1 block text-[11px] text-muted/80">{fmtRelative(n.created_at)}</span>
-                              </span>
-                            </button>
-                          ))
-                        )}
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-
-              {/* User menu */}
-              <div className="relative ml-1">
-                <button
-                  className="flex items-center gap-2 rounded-xl p-1 pr-2 transition-colors hover:bg-ink/[0.05]"
-                  onClick={() => setMenu(menu === "user" ? null : "user")}
-                  aria-label="Меню пользователя"
-                  aria-expanded={menu === "user"}
-                >
-                  <Avatar name={user.name} color={user.avatarColor} size={34} />
-                  <span className="hidden max-w-[140px] truncate text-sm font-medium md:block">{user.name.split(" ")[0]}</span>
-                </button>
-                <AnimatePresence>
-                  {menu === "user" && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 8, scale: 0.97 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: 6, scale: 0.97 }}
-                      transition={{ duration: 0.16 }}
-                      className="glass-strong absolute right-0 top-12 z-50 w-64 overflow-hidden rounded-2xl shadow-soft"
-                    >
-                      <div className="border-b border-line/10 px-4 py-3">
-                        <p className="truncate text-sm font-semibold">{user.name}</p>
-                        <p className="truncate text-xs text-muted">{user.email}</p>
-                        <span className="badge mt-2 bg-primary/15 text-accent">{ROLE_RU[user.role] ?? user.role}</span>
-                      </div>
-                      <div className="p-1.5">
-                        <Link href="/profile" className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm text-muted transition-colors hover:bg-ink/[0.05] hover:text-ink">
-                          <UserRound className="h-4 w-4" /> Профиль и пароль
-                        </Link>
-                        {has("telegram.link") && (
-                          <Link href="/telegram" className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm text-muted transition-colors hover:bg-ink/[0.05] hover:text-ink">
-                            <Send className="h-4 w-4" /> Привязка Telegram
-                          </Link>
-                        )}
-                        {user.portfolioSlug && (
-                          <Link href="/portfolio" className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm text-muted transition-colors hover:bg-ink/[0.05] hover:text-ink">
-                            <FolderKanban className="h-4 w-4" /> Портфолио
-                          </Link>
-                        )}
-                        <button onClick={() => void logout()} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm text-danger transition-colors hover:bg-danger/10">
-                          <LogOut className="h-4 w-4" /> Выйти из аккаунта
+                          {n.body && <p className="mt-1 text-xs text-muted line-clamp-2">{n.body}</p>}
                         </button>
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-            </div>
+                      ))
+                    )}
+                  </div>
+                </motion.div>
+              )}
+
+              {menu === "user" && (
+                <motion.div
+                  initial={{ opacity: 0, y: 6, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 6, scale: 0.98 }}
+                  className="glass-dropdown absolute right-0 top-12 z-40 w-64 rounded-2xl p-2 shadow-soft"
+                >
+                  <div className="border-b border-border/70 px-3 py-2.5">
+                    <div className="truncate text-sm font-semibold">{user.name}</div>
+                    <div className="truncate text-xs text-muted">{user.email}</div>
+                  </div>
+                  <div className="py-1">
+                    <Link href="/profile" className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-ink hover:bg-elevated">
+                      <UserRound className="h-4 w-4 text-muted" /> Профиль и безопасность
+                    </Link>
+                    {has("settings.view") && (
+                      <Link href="/settings" className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-ink hover:bg-elevated">
+                        <Settings className="h-4 w-4 text-muted" /> Настройки центра
+                      </Link>
+                    )}
+                    <button
+                      type="button"
+                      onClick={toggle3d}
+                      className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm text-ink hover:bg-elevated"
+                    >
+                      <span className="flex items-center gap-2">
+                        <Sparkles className="h-4 w-4 text-secondary" /> 3D-графика
+                      </span>
+                      <span className="text-xs text-primary">{fx3d ? "Вкл" : "Выкл"}</span>
+                    </button>
+                  </div>
+                  <div className="border-t border-border/70 pt-1">
+                    <button
+                      type="button"
+                      onClick={logout}
+                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-danger hover:bg-danger/10"
+                    >
+                      <LogOut className="h-4 w-4" /> Выйти
+                    </button>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">{children}</main>
+        <main className="relative z-10 mx-auto w-full max-w-[1440px] flex-1 px-3.5 pb-24 pt-5 sm:px-6 lg:px-8 lg:py-8">
+          <PageTransition key={pathname}>{children}</PageTransition>
+        </main>
       </div>
+
+      {/* Mobile Bottom Navigation */}
+      <nav
+        aria-label="Мобильная навигация"
+        className="glass-nav no-print fixed inset-x-0 bottom-0 z-30 flex min-h-16 items-center justify-around border-t border-border/80 px-1 pb-[env(safe-area-inset-bottom)] lg:hidden"
+      >
+        {[
+          { href: "/dashboard", label: "Обзор", icon: LayoutDashboard, ok: has("dashboard.view") },
+          { href: "/schedule", label: "Уроки", icon: CalendarDays, ok: has("schedule.view") },
+          { href: "/assignments", label: "Задания", icon: ClipboardList, ok: has("assignments.view") },
+          { href: "/ai", label: "AI", icon: Bot, ok: has("ai.use") },
+        ]
+          .filter((i) => i.ok)
+          .map((item) => {
+            const active = pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(`${item.href}/`));
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={cn(
+                  "relative flex min-h-[46px] min-w-[52px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1 text-[11px] font-medium transition-all active:scale-95",
+                  active ? "bg-primary/12 text-primary" : "text-ink-2 hover:text-ink",
+                )}
+              >
+                <Icon className="h-5 w-5" />
+                <span className="truncate">{item.label}</span>
+              </Link>
+            );
+          })}
+        <button
+          type="button"
+          onClick={() => setMobileOpen(true)}
+          className="flex min-h-[46px] min-w-[52px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1 text-[11px] font-medium text-ink-2 transition-all active:scale-95 hover:text-ink"
+        >
+          <Menu className="h-5 w-5" />
+          <span>Меню</span>
+        </button>
+      </nav>
+      <CommandCenter open={cmdOpen} onClose={() => setCmdOpen(false)} role={user.role} />
     </div>
   );
 }

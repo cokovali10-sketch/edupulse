@@ -1,11 +1,13 @@
 "use client";
 
+import React, { useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { ArrowLeft, Award, Code2, ExternalLink, FolderKanban, GitBranch, Globe, Lock, Sparkles, Star } from "lucide-react";
 import { useApi } from "@/lib/hooks";
 import { fmtDate, initials } from "@/lib/client";
-import { Badge, Button, Card, PageLoader, RarityBadge, SectionTitle, cn } from "@/components/ui";
+import { resolveProjectCover } from "@/lib/media";
+import { Badge, Button, Card, PageLoader, RarityBadge, SafeImage, SectionTitle, cn } from "@/components/ui";
 
 interface PublicPortfolio {
   slug: string;
@@ -39,6 +41,7 @@ function safeUrl(url: string | null): string | null {
 
 export function PublicPortfolioView({ slug }: { slug: string }) {
   const { data, error, loading, reload } = useApi<PublicPortfolio>(`/api/public/portfolio/${encodeURIComponent(slug)}`);
+  const [cat, setCat] = useState("");
 
   if (loading) return <div className="min-h-screen bg-bg"><PageLoader label="Открываем портфолио…" /></div>;
   if (error || !data) {
@@ -63,6 +66,8 @@ export function PublicPortfolioView({ slug }: { slug: string }) {
   }
 
   const p = data;
+  const categories = [...new Set(p.projects.map((pr) => pr.category).filter(Boolean) as string[])];
+  const visibleProjects = cat ? p.projects.filter((pr) => pr.category === cat) : p.projects;
   return (
     <div className="relative min-h-screen overflow-hidden bg-bg">
       <div className="mesh pointer-events-none absolute inset-x-0 top-0 h-[560px] opacity-80" />
@@ -112,14 +117,25 @@ export function PublicPortfolioView({ slug }: { slug: string }) {
         )}
 
         <section className="mt-10">
-          <SectionTitle title={<span className="inline-flex items-center gap-2"><FolderKanban className="h-5 w-5 text-accent" /> Проекты</span>} sub="Только опубликованные и видимые проекты" />
-          {p.projects.length === 0 ? (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <SectionTitle title={<span className="inline-flex items-center gap-2"><FolderKanban className="h-5 w-5 text-accent" /> Проекты</span>} sub="Только опубликованные и видимые проекты" />
+            {categories.length > 1 && (
+              <div className="flex flex-wrap gap-1.5">
+                <button type="button" onClick={() => setCat("")} className={`rounded-lg px-2.5 py-1 text-xs font-medium ${!cat ? "bg-primary text-white" : "bg-surface text-muted hover:text-ink"}`}>Все</button>
+                {categories.map((c) => (
+                  <button key={c} type="button" onClick={() => setCat(c)} className={`rounded-lg px-2.5 py-1 text-xs font-medium ${cat === c ? "bg-primary text-white" : "bg-surface text-muted hover:text-ink"}`}>{c}</button>
+                ))}
+              </div>
+            )}
+          </div>
+          {visibleProjects.length === 0 ? (
             <Card className="text-center text-sm text-muted">Опубликованных проектов пока нет.</Card>
           ) : (
             <div className="grid gap-5 md:grid-cols-2">
-              {p.projects.map((pr, i) => {
+              {visibleProjects.map((pr, i) => {
                 const gh = safeUrl(pr.github_url);
                 const demo = safeUrl(pr.demo_url);
+                const cover = resolveProjectCover(pr.category, safeUrl(pr.image_url), i);
                 return (
                   <motion.article
                     key={pr.id}
@@ -130,10 +146,9 @@ export function PublicPortfolioView({ slug }: { slug: string }) {
                     className="card card-hover flex flex-col overflow-hidden"
                     style={{ borderTopColor: pr.course_color ? `${pr.course_color}88` : undefined, borderTopWidth: 2 }}
                   >
-                    {pr.image_url && safeUrl(pr.image_url) && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={safeUrl(pr.image_url)!} alt="" className="h-40 w-full object-cover" loading="lazy" />
-                    )}
+                    <div className="relative h-44 w-full overflow-hidden">
+                      <SafeImage src={cover.url} alt={pr.title} fallbackColor={pr.course_color || "#8B5CF6"} className="h-full w-full" />
+                    </div>
                     <div className="flex flex-1 flex-col p-5">
                       <div className="flex flex-wrap items-center gap-2">
                         {pr.category && <Badge tone="accent">{pr.category}</Badge>}

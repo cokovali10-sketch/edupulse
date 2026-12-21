@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   BellRing,
   CheckCircle2,
@@ -20,7 +20,7 @@ import { api, errMsg, fmtDateTime, fmtRelative } from "@/lib/client";
 import { useApi } from "@/lib/hooks";
 import { useMe } from "@/lib/me";
 import { useToast } from "@/components/providers";
-import { Badge, Button, Card, ErrorState, PageHeader, PageLoader, SectionTitle, StatCard, cn } from "@/components/ui";
+import { Badge, Button, Card, ConfirmDialog, ErrorState, PageHeader, PageLoader, SectionTitle, StatCard, cn } from "@/components/ui";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -29,17 +29,30 @@ export default function TelegramPage() {
   const toast = useToast();
   const { data, error, loading, reload } = useApi<any>("/api/telegram/link");
   const [pending, setPending] = useState<{ code: string; expiresAt: string; deepLink: string | null; botUsername: string | null; configured: boolean } | null>(null);
-  const [busy, setBusy] = useState<"generate" | "unlink" | "process" | null>(null);
+  const [busy, setBusy] = useState<"generate" | "unlink" | "process" | "test" | null>(null);
+  const [confirmUnlink, setConfirmUnlink] = useState(false);
   const [lastProcess, setLastProcess] = useState<any | null>(null);
 
   const canProcess = role === "SUPER_ADMIN" || can("settings.manage");
+
+  useEffect(() => {
+    if (data?.lastCode && !pending && !data?.account) {
+      setPending({
+        code: data.lastCode.code,
+        expiresAt: data.lastCode.expiresAt,
+        deepLink: data.botUsername ? `https://t.me/${data.botUsername}?start=link_${data.lastCode.code}` : null,
+        botUsername: data.botUsername ?? null,
+        configured: Boolean(data.configured),
+      });
+    }
+  }, [data, pending]);
 
   async function generate() {
     setBusy("generate");
     try {
       const res = await api.post<any>("/api/telegram/link", {});
       setPending(res);
-      toast.success("Одноразовый код создан. Он действует 10 минут.");
+      toast.success("Одноразовый код создан. Он действует 15 минут.");
     } catch (e) {
       toast.error(errMsg(e));
     } finally {
@@ -48,15 +61,29 @@ export default function TelegramPage() {
   }
 
   async function unlink() {
-    if (!confirm("Отвязать Telegram? Уведомления перестанут приходить в мессенджер (на сайте останутся).")) return;
     setBusy("unlink");
     try {
       await api.del("/api/telegram/link");
       toast.success("Telegram отвязан");
+      setConfirmUnlink(false);
       setPending(null);
       reload();
     } catch (e) {
       toast.error(errMsg(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function sendTest() {
+    setBusy("test");
+    try {
+      await api.post("/api/telegram/test", {});
+      toast.success("Тестовое сообщение доставлено в Telegram!");
+      reload();
+    } catch (e) {
+      toast.error(errMsg(e));
+      reload();
     } finally {
       setBusy(null);
     }
@@ -135,9 +162,14 @@ export default function TelegramPage() {
                       <p className="text-xs text-muted">Привязан {fmtDateTime(data.account.linkedAt)} · {fmtRelative(data.account.linkedAt)}</p>
                       <p className="mt-0.5 text-xs text-muted">Канал доставки: Telegram. Уведомления на сайте продолжают приходить всегда.</p>
                     </div>
-                    <Button variant="secondary" size="sm" icon={<Unlink className="h-3.5 w-3.5" />} onClick={() => void unlink()} loading={busy === "unlink"}>
-                      Отвязать
-                    </Button>
+                    <div className="flex flex-wrap gap-2">
+                      <Button variant="secondary" size="sm" icon={<Send className="h-3.5 w-3.5" />} onClick={() => void sendTest()} loading={busy === "test"} disabled={busy !== null}>
+                        Тест отправки
+                      </Button>
+                      <Button variant="ghost" size="sm" icon={<Unlink className="h-3.5 w-3.5" />} onClick={() => setConfirmUnlink(true)} loading={busy === "unlink"} disabled={busy !== null}>
+                        Отвязать
+                      </Button>
+                    </div>
                   </div>
                 )}
 
@@ -218,6 +250,28 @@ export default function TelegramPage() {
                 Уведомления в Telegram отправляются через очередь: запись создаётся при событии, а воркер доставляет её и помечает как отправленную. Повторная отправка одного и того же уведомления исключена атомарным захватом записи в очереди.
               </p>
             </Card>
+
+            {Array.isArray(data.recentDeliveries) && data.recentDeliveries.length > 0 && (
+              <Card>
+                <SectionTitle title="История доставок в Telegram" sub="Статус последних 10 отправок" />
+                <div className="space-y-2">
+                  {data.recentDeliveries.map((d: any) => (
+                    <div key={d.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/70 bg-elevated/40 px-3 py-2 text-xs">
+                      <div className="min-w-0">
+                        <p className="truncate font-medium text-ink">{d.title}</p>
+                        {d.error && <p className="truncate text-[11px] text-danger">{d.error}</p>}
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <Badge tone={d.status === "SENT" ? "success" : d.status === "FAILED" ? "danger" : "warning"}>
+                          {d.status === "SENT" ? "Доставлено" : d.status === "FAILED" ? "Ошибка" : "В очереди"}
+                        </Badge>
+                        <span className="text-[11px] text-muted">{fmtRelative(d.sent_at || d.created_at)}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </Card>
+            )}
           </div>
 
           {/* Right column: status + admin tools */}
@@ -260,23 +314,25 @@ export default function TelegramPage() {
               </Card>
             )}
 
-            <Card>
-              <SectionTitle title="Запуск бота" sub="Long-polling, отдельный процесс" />
-              <div className="space-y-3 text-sm">
-                <div className="rounded-xl border border-line/12 bg-[rgb(var(--c-bg))]/60 p-3 font-mono text-xs">
-                  <p className="flex items-center gap-2 text-muted"><Terminal className="h-3.5 w-3.5" /> .env</p>
-                  <p className="mt-1.5">TELEGRAM_BOT_TOKEN=123456:ABC…</p>
-                  <p>TELEGRAM_POLLING=true</p>
+            {canProcess && (
+              <Card>
+                <SectionTitle title="Запуск бота" sub="Long-polling, отдельный процесс" />
+                <div className="space-y-3 text-sm">
+                  <div className="rounded-xl border border-line/12 bg-[rgb(var(--c-bg))]/60 p-3 font-mono text-xs">
+                    <p className="flex items-center gap-2 text-muted"><Terminal className="h-3.5 w-3.5" /> .env</p>
+                    <p className="mt-1.5">TELEGRAM_BOT_TOKEN=123456:ABC…</p>
+                    <p>TELEGRAM_POLLING=true</p>
+                  </div>
+                  <div className="rounded-xl border border-line/12 bg-[rgb(var(--c-bg))]/60 p-3 font-mono text-xs">
+                    <p className="flex items-center gap-2 text-muted"><Terminal className="h-3.5 w-3.5" /> терминал</p>
+                    <p className="mt-1.5">npm run telegram</p>
+                  </div>
+                  <p className="text-xs leading-relaxed text-muted">
+                    Бот поддерживает команды <code className="kbd">/start</code>, <code className="kbd">/link КОД</code>, <code className="kbd">/unlink</code>, <code className="kbd">/status</code>, <code className="kbd">/help</code> и кнопку «Отвязать». Альтернатива polling — вебхук: укажите URL <code className="kbd">/api/telegram/webhook</code> и секрет <code className="kbd">TELEGRAM_WEBHOOK_SECRET</code>.
+                  </p>
                 </div>
-                <div className="rounded-xl border border-line/12 bg-[rgb(var(--c-bg))]/60 p-3 font-mono text-xs">
-                  <p className="flex items-center gap-2 text-muted"><Terminal className="h-3.5 w-3.5" /> терминал</p>
-                  <p className="mt-1.5">npm run telegram</p>
-                </div>
-                <p className="text-xs leading-relaxed text-muted">
-                  Бот поддерживает команды <code className="kbd">/start</code>, <code className="kbd">/link КОД</code>, <code className="kbd">/unlink</code>, <code className="kbd">/status</code>, <code className="kbd">/help</code> и кнопку «Отвязать». Альтернатива polling — вебхук: укажите URL <code className="kbd">/api/telegram/webhook</code> и секрет <code className="kbd">TELEGRAM_WEBHOOK_SECRET</code>.
-                </p>
-              </div>
-            </Card>
+              </Card>
+            )}
 
             <div className="flex items-start gap-2.5 rounded-2xl border border-secondary/25 bg-secondary/[0.07] px-4 py-3 text-sm text-muted">
               <Info className="mt-0.5 h-4 w-4 shrink-0 text-secondary" />
@@ -285,6 +341,16 @@ export default function TelegramPage() {
           </div>
         </div>
       ) : null}
+
+      <ConfirmDialog
+        open={confirmUnlink}
+        onClose={() => busy !== "unlink" && setConfirmUnlink(false)}
+        onConfirm={unlink}
+        loading={busy === "unlink"}
+        title="Отвязать Telegram?"
+        confirmLabel="Отвязать"
+        message="Уведомления перестанут приходить в Telegram (на сайте они сохранятся)."
+      />
     </div>
   );
 }

@@ -46,6 +46,9 @@ export const POST = route({ permission: "teachers.manage" }, async (req, { user,
   const body = validate(createSchema, await readJson(req));
   if (!orgId) throw badRequest("Не выбран образовательный центр");
   if (get("SELECT 1 AS x FROM users WHERE email = ?", body.email)) throw badRequest("Пользователь с таким email уже существует");
+  if (body.branchId && !get("SELECT 1 AS x FROM branches WHERE id = ? AND org_id = ?", body.branchId, orgId)) {
+    throw badRequest("Филиал не найден в этом центре");
+  }
   const created = tx(() => {
     const userId = insert(
       "INSERT INTO users (org_id, branch_id, email, password_hash, full_name, role, phone, avatar_color) VALUES (?, ?, ?, ?, ?, 'TEACHER', ?, '#A78BFA')",

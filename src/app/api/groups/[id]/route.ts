@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { route, readJson, validate, badRequest } from "@/lib/api";
 import { all, get, run } from "@/lib/db";
-import { assertGroupAccess, isAdmin } from "@/lib/access";
+import { assertGroupAccess, isAdmin, teacherOf } from "@/lib/access";
 import { getLevels } from "@/lib/settings";
 import { audit } from "@/lib/audit";
 
@@ -52,7 +52,8 @@ export const GET = route<{ id: string }>({ permission: "groups.view" }, async (_
      FROM schedules sc LEFT JOIN sessions s ON s.schedule_id = sc.id WHERE sc.group_id = ? ORDER BY sc.starts_at DESC LIMIT 12`,
     groupId,
   );
-  const staff = isAdmin(user) || (user.role === "TEACHER" && meta?.teacher_id != null);
+  const ownerTeacher = user.role === "TEACHER" ? teacherOf(user.id)?.id === g.teacher_id : false;
+  const staff = isAdmin(user) || ownerTeacher;
   const upcoming = all<{ id: number; starts_at: string; ends_at: string; room: string | null; status: string; topic: string | null }>(
     `SELECT sc.id, sc.starts_at, sc.ends_at, sc.room, sc.status, s.topic FROM schedules sc LEFT JOIN sessions s ON s.schedule_id = sc.id
      WHERE sc.group_id = ? AND sc.starts_at >= ? AND sc.status != 'CANCELLED' ORDER BY sc.starts_at ASC LIMIT 5`,
@@ -74,7 +75,7 @@ export const GET = route<{ id: string }>({ permission: "groups.view" }, async (_
     teacher: meta?.teacher ?? null,
     branch: meta?.branch ?? null,
     canManage: isAdmin(user),
-    isOwnerTeacher: user.role === "TEACHER" && meta?.teacher_id != null && meta.teacher_id === g.teacher_id,
+    isOwnerTeacher: ownerTeacher,
     membersCount: members.length,
     members: staff ? members : [],
     upcoming,
@@ -104,6 +105,10 @@ export const PATCH = route<{ id: string }>({ permission: "groups.manage" }, asyn
     const t = get<{ org_id: number }>("SELECT org_id FROM teachers WHERE id = ?", body.teacherId);
     if (!t || t.org_id !== g.org_id) throw badRequest("Преподаватель не найден в этом центре");
   }
+  if (body.branchId) {
+    const b = get<{ org_id: number }>("SELECT org_id FROM branches WHERE id = ?", body.branchId);
+    if (!b || b.org_id !== g.org_id) throw badRequest("Филиал не найден в этом центре");
+  }
   if (body.capacity !== undefined) {
     const c = get<{ c: number }>("SELECT COUNT(*) AS c FROM group_members WHERE group_id = ?", groupId)?.c ?? 0;
     if (body.capacity < c) throw badRequest(`Вместимость не может быть меньше числа учеников (${c})`);
@@ -120,7 +125,9 @@ export const PATCH = route<{ id: string }>({ permission: "groups.manage" }, asyn
   }
   if (fields.length) {
     run(`UPDATE groups SET ${fields.join(", ")} WHERE id = ?`, ...params_, groupId);
-    if (body.isActive === false) run("UPDATE schedules SET status = 'CANCELLED', updated_at = ? WHERE group_id = ? AND starts_at >= ? AND status = 'PLANNED'", new Date().toISOString(), groupId, new Date().toISOString());
+    const now = new Date().toISOString();
+    if (body.isActive === false) run("UPDATE schedules SET status = 'CANCELLED', updated_at = ? WHERE group_id = ? AND starts_at >= ? AND status = 'PLANNED'", now, groupId, now);
+    if (body.teacherId !== undefined) run("UPDATE schedules SET teacher_id = ?, updated_at = ? WHERE group_id = ? AND starts_at >= ? AND status = 'PLANNED'", body.teacherId, now, groupId, now);
     audit({ orgId: g.org_id, actorId: user.id, actorName: user.name, action: "group.update", entityType: "group", entityId: groupId, meta: { fields: Object.keys(body) }, ip });
   }
   return { updated: true };

@@ -3,31 +3,35 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, CalendarDays, ClipboardCheck, GraduationCap, Plus, Settings2, Trash2, Users } from "lucide-react";
+import { ArrowLeft, CalendarDays, ClipboardCheck, GraduationCap, Plus, Search, Settings2, Trash2, Users } from "lucide-react";
 import { api, errMsg, fmtDateTime, fmtNum, fmtTime } from "@/lib/client";
-import { useApi } from "@/lib/hooks";
+import { useApi, useDebounced } from "@/lib/hooks";
 import { useMe } from "@/lib/me";
 import { useToast } from "@/components/providers";
-import { Avatar, Badge, Button, Card, EmptyState, ErrorState, Field, LevelPill, Modal, PageHeader, PageLoader, ProgressBar, SectionTitle, StatCard, cn } from "@/components/ui";
+import { Avatar, Badge, Button, Card, ConfirmDialog, EmptyState, ErrorState, Field, LevelPill, Modal, PageHeader, PageLoader, ProgressBar, SectionTitle, StatCard, cn } from "@/components/ui";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 export default function GroupDetailPage() {
   const params = useParams<{ id: string }>();
   const id = Number(params.id);
-  const { can, role } = useMe();
+  const { can } = useMe();
   const toast = useToast();
   const { data, error, loading, reload } = useApi<any>(`/api/groups/${id}`);
   const canManage = can("groups.manage");
-  const canAddMembers = role === "ADMIN" || role === "SUPER_ADMIN" || role === "TEACHER";
-  const students = useApi<{ items: any[] }>(canAddMembers && data && can("students.view") ? `/api/students?page=1&size=100` : null);
-  const meta = useApi<any>(canManage ? `/api/groups/${id}` : null);
+  const canAddMembers = Boolean(data?.canManage || data?.isOwnerTeacher);
+  const [studentSearch, setStudentSearch] = useState("");
+  const debStudentSearch = useDebounced(studentSearch, 250);
+  const students = useApi<{ items: any[] }>(
+    canAddMembers && data && can("students.view") ? `/api/students?page=1&size=100&query=${encodeURIComponent(debStudentSearch)}` : null,
+  );
   const courses = useApi<{ items: any[] }>(canManage && can("courses.view") ? "/api/courses" : null);
   const teachers = useApi<{ items: any[] }>(canManage && can("teachers.manage") ? "/api/teachers" : null);
   const branches = useApi<{ items: any[] }>(canManage && can("settings.manage") ? "/api/branches" : null);
 
   const [addOpen, setAddOpen] = useState(false);
   const [studentId, setStudentId] = useState("");
+  const [removeTarget, setRemoveTarget] = useState<any | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [edit, setEdit] = useState({ name: "", capacity: 12, courseId: "", teacherId: "", branchId: "", isActive: true });
   const [busy, setBusy] = useState(false);
@@ -56,15 +60,23 @@ export default function GroupDetailPage() {
     }
   }
 
-  async function removeMember(m: any) {
-    if (!confirm(`Исключить «${m.fullName}» из группы?`)) return;
+  async function doRemoveMember() {
+    if (!removeTarget) return;
+    setBusy(true);
     try {
-      await api.del(`/api/groups/${id}/members?studentId=${m.studentId}`);
+      await api.del(`/api/groups/${id}/members?studentId=${removeTarget.studentId}`);
       toast.success("Ученик исключён из группы");
+      setRemoveTarget(null);
       reload();
     } catch (e) {
       toast.error(errMsg(e));
+    } finally {
+      setBusy(false);
     }
+  }
+
+  function removeMember(m: any) {
+    setRemoveTarget(m);
   }
 
   function openEdit() {
@@ -257,10 +269,14 @@ export default function GroupDetailPage() {
 
       {/* Add member */}
       <Modal open={addOpen} onClose={() => !busy && setAddOpen(false)} title="Добавить ученика в группу" subtitle={`Свободных мест: ${Math.max(0, free)} из ${g.capacity}`} footer={<><Button variant="ghost" onClick={() => setAddOpen(false)} disabled={busy}>Отмена</Button><Button onClick={() => void addMember()} loading={busy} disabled={!studentId}>Добавить</Button></>}>
+        <div className="mb-3 relative">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+          <input className="input pl-10" placeholder="Поиск ученика по ФИО или email…" value={studentSearch} onChange={(e) => setStudentSearch(e.target.value)} />
+        </div>
         {students.loading ? (
           <PageLoader />
         ) : (
-          <div className="space-y-2">
+          <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
             {(students.data?.items ?? []).filter((s: any) => s.is_active && !memberIds.has(s.id)).length === 0 ? (
               <p className="text-sm text-muted">Нет доступных учеников для добавления. Ученика можно создать в разделе «Ученики» и сразу выбрать эту группу.</p>
             ) : (
@@ -310,6 +326,16 @@ export default function GroupDetailPage() {
           </label>
         </div>
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(removeTarget)}
+        onClose={() => !busy && setRemoveTarget(null)}
+        onConfirm={doRemoveMember}
+        loading={busy}
+        title="Исключить ученика из группы?"
+        confirmLabel="Исключить"
+        message={removeTarget ? `Исключить «${removeTarget.fullName}» из группы?` : ""}
+      />
     </div>
   );
 }

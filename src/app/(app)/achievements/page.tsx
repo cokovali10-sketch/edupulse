@@ -25,6 +25,7 @@ import {
 import { api, errMsg, fmtDateTime, fmtNum, fmtRelative, RARITY, SOURCE_RU } from "@/lib/client";
 import { useApi } from "@/lib/hooks";
 import { useMe } from "@/lib/me";
+import { MEDIA } from "@/lib/media";
 import { useToast } from "@/components/providers";
 import {
   Avatar,
@@ -38,7 +39,9 @@ import {
   PageHeader,
   PageLoader,
   Pagination,
+  ProgressBar,
   RarityBadge,
+  SafeImage,
   SectionTitle,
   Select,
   StatCard,
@@ -196,13 +199,49 @@ function CatalogTab({
   students: any[];
   onEdit: (a: any) => void;
 }) {
+  const [cat, setCat] = useState("all");
   if (ach.loading && !ach.data) return <Card><TableSkeleton rows={5} /></Card>;
   if (ach.error && !ach.data) return <ErrorState message={ach.error} onRetry={ach.reload} />;
 
   const selected = students.find((s) => String(s.id) === studentId);
+  const progressMap: Record<number, { current: number; target: number; percent: number; category: string }> = ach.data?.progress ?? {};
+  const visibleCatalog = cat === "all" ? catalog : catalog.filter((c) => (c.category || progressMap[c.id]?.category || "general") === cat);
 
   return (
     <>
+      <Card padded={false} className="mb-5 overflow-hidden">
+        <div className="grid items-center md:grid-cols-[1fr_280px]">
+          <div className="p-5">
+            <p className="eyebrow text-accent">Система мотивации</p>
+            <h2 className="mt-1 font-display text-lg font-bold">Достижения выдаются за реальные результаты</h2>
+            <p className="mt-1 text-xs text-muted">Посещения, серии занятий, сданные задания, завершённые модули и проекты портфолио автоматически открывают награды и приносят XP.</p>
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {(
+                [
+                  ["all", "Все категории"],
+                  ["attendance", "Посещаемость"],
+                  ["learning", "Обучение"],
+                  ["projects", "Проекты"],
+                  ["progress", "Уровни и XP"],
+                ] as const
+              ).map(([k, lbl]) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setCat(k)}
+                  className={cn("rounded-lg px-2.5 py-1 text-xs font-medium transition-colors", cat === k ? "bg-primary text-white" : "bg-elevated text-muted hover:text-ink")}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="relative hidden h-40 md:block">
+            <SafeImage src={MEDIA.achievementInnovation.url} alt={MEDIA.achievementInnovation.alt} className="h-full w-full" />
+            <div className="absolute inset-0 bg-gradient-to-r from-surface via-surface/35 to-transparent" />
+          </div>
+        </div>
+      </Card>
       {isStaff && students.length > 0 && (
         <Card className="mb-5" padded={false}>
           <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -251,14 +290,15 @@ function CatalogTab({
         </div>
       )}
 
-      {catalog.length === 0 ? (
+      {visibleCatalog.length === 0 ? (
         <Card>
-          <EmptyState icon={<Award className="h-5 w-5" />} title="Достижений пока нет" text={canManage ? "Создайте первое достижение во вкладке «Управление» — оно автоматически применится ко всем ученикам центра." : "Администратор ещё не настроил достижения."} />
+          <EmptyState icon={<Award className="h-5 w-5" />} title="Достижений пока нет" text={canManage ? "Создайте достижение во вкладке «Управление» или выберите другую категорию." : "В этой категории пока нет достижений."} />
         </Card>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {catalog.map((a) => {
+          {visibleCatalog.map((a) => {
             const earned = showEarned && earnedIds.has(a.id);
+            const prog = progressMap[a.id];
             return (
               <Card key={a.id} className={cn("relative overflow-hidden", earned && "border-success/30", !a.is_active && "opacity-60")}>
                 {earned && <div className="pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-success/20 blur-2xl" />}
@@ -280,6 +320,15 @@ function CatalogTab({
                   </span>
                   <Badge tone="primary">+{a.xp_reward} XP</Badge>
                 </div>
+                {prog && (
+                  <div className="mt-2.5 space-y-1">
+                    <div className="flex justify-between text-[11px] text-muted">
+                      <span>Прогресс</span>
+                      <span>{Math.min(prog.current, prog.target)} / {prog.target} ({prog.percent}%)</span>
+                    </div>
+                    <ProgressBar value={earned ? 100 : prog.percent} tone={earned ? "success" : "accent"} />
+                  </div>
+                )}
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted">
                   <span>
                     {typeof a.earned_count === "number" ? `Получили: ${a.earned_count} учеников` : earned ? "Получено" : "Ещё не получено"}

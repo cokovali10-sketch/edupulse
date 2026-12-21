@@ -81,11 +81,6 @@ type Handler<P> = (
   ctx: { user: SessionUser; params: P; ip: string; orgId: number },
 ) => Promise<unknown>;
 
-function wantsOrg(permission?: string): boolean {
-  // Routes that only super admins use don't need an org context.
-  return permission !== "settings.manage" && permission !== "users.manage" ? true : true;
-}
-
 /**
  * Wraps a route handler with rate limiting, CSRF origin check, authentication,
  * RBAC permission check, organisation scoping and uniform error handling.
@@ -116,7 +111,7 @@ export function route<P extends Record<string, string> = Record<string, string>>
       }
       const params = context ? await context.params : ({} as P);
       const orgId = user?.orgId ?? 0;
-      if (!opts.isPublic && wantsOrg(opts.permission) && user && user.role !== "SUPER_ADMIN" && !orgId) {
+      if (!opts.isPublic && user && user.role !== "SUPER_ADMIN" && !orgId) {
         return jsonError("Пользователь не привязан к образовательному центру", 403);
       }
       const data = await handler(req, { user: user as SessionUser, params, ip, orgId });

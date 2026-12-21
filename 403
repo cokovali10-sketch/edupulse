@@ -1,0 +1,1 @@
+Invalid parameter - =xlsx\", { headers: h });       if (rep.status !== 200 || xlsx.status !== 200) throw new Error(`ADMIN reports/export -> ${rep.status}/${xlsx.status}`);       console.log(`ADMIN reports & xlsx export -> 200 OK (${(await xlsx.arrayBuffer()).byteLength} bytes)`);     }     if (role === \"STUDENT\") {       const u = await fetch(base + \"

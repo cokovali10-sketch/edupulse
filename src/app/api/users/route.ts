@@ -24,8 +24,9 @@ export const GET = route({ permission: "users.manage" }, async (req, { user, org
   }
   const w = where.join(" AND ");
   const total = get<{ c: number }>(`SELECT COUNT(*) AS c FROM users u WHERE ${w}`, ...params)?.c ?? 0;
-  const items = all<{ id: number; full_name: string; email: string; role: string; phone: string | null; avatar_color: string | null; is_active: number; last_login_at: string | null; created_at: string; branch: string | null; profile_id: number | null }>(
-    `SELECT u.id, u.full_name, u.email, u.role, u.phone, u.avatar_color, u.is_active, u.last_login_at, u.created_at, b.name AS branch,
+  const items = all<{ id: number; full_name: string; email: string; role: string; phone: string | null; avatar_color: string | null; is_active: number; last_login_at: string | null; created_at: string; branch: string | null; branch_id: number | null; specialization: string | null; profile_id: number | null }>(
+    `SELECT u.id, u.full_name, u.email, u.role, u.phone, u.avatar_color, u.is_active, u.last_login_at, u.created_at, b.name AS branch, u.branch_id,
+            (SELECT specialization FROM teachers WHERE user_id = u.id) AS specialization,
             COALESCE((SELECT id FROM students WHERE user_id = u.id), (SELECT id FROM teachers WHERE user_id = u.id), (SELECT id FROM parents WHERE user_id = u.id)) AS profile_id
      FROM users u LEFT JOIN branches b ON b.id = u.branch_id WHERE ${w}
      ORDER BY u.role, u.full_name COLLATE NOCASE LIMIT ? OFFSET ?`,

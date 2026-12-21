@@ -9,8 +9,8 @@ export async function GET() {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ ok: false, error: "Не авторизован" }, { status: 401 });
   const org = user.orgId
-    ? get<{ name: string; slug: string; timezone: string; is_demo: number; settings: string }>(
-        "SELECT name, slug, timezone, is_demo, settings FROM organizations WHERE id = ?",
+    ? get<{ id: number; name: string; slug: string; timezone: string; is_demo: number; settings: string }>(
+        "SELECT id, name, slug, timezone, is_demo, settings FROM organizations WHERE id = ?",
         user.orgId,
       )
     : undefined;
@@ -20,7 +20,7 @@ export async function GET() {
     ok: true,
     data: {
       user: { ...user, roleLabel: ROLE_LABELS[user.role] },
-      org: org ? { name: org.name, slug: org.slug, timezone: org.timezone, isDemo: Boolean(org.is_demo), about: parseJson<{ center?: { about?: string } }>(org.settings, {}).center?.about ?? "" } : null,
+      org: org ? { id: org.id, name: org.name, slug: org.slug, timezone: org.timezone, isDemo: Boolean(org.is_demo), about: parseJson<{ center?: { about?: string } }>(org.settings, {}).center?.about ?? "" } : null,
       permissions: [...rolePermissions(user.role)],
       unread: unreadCount(user.id),
       studentId: student?.id ?? null,

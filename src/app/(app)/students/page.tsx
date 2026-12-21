@@ -6,12 +6,13 @@ import { Archive, GraduationCap, Plus, Search, Users } from "lucide-react";
 import { api, errMsg, fmtNum } from "@/lib/client";
 import { useApi, useDebounced } from "@/lib/hooks";
 import { useMe } from "@/lib/me";
-import { useToast } from "@/components/providers";
+import { useI18n, useToast } from "@/components/providers";
 import {
   Avatar,
   Badge,
   Button,
   Card,
+  ConfirmDialog,
   EmptyState,
   ErrorState,
   Field,
@@ -48,17 +49,23 @@ const EMPTY_FORM = { fullName: "", email: "", password: "", grade: "", birthDate
 export default function StudentsPage() {
   const { me, can, role } = useMe();
   const toast = useToast();
+  const { locale } = useI18n();
   const [page, setPage] = useState(1);
   const [query, setQuery] = useState("");
   const q = useDebounced(query, 350);
   const [groupId, setGroupId] = useState("");
+  const [gradeFilter, setGradeFilter] = useState("");
+  const [sort, setSort] = useState("name");
+  const [dir, setDir] = useState("asc");
   const [archived, setArchived] = useState(false);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
+  const [archiving, setArchiving] = useState(false);
+  const [archiveTarget, setArchiveTarget] = useState<StudentRow | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
-  const url = `/api/students?page=${page}&size=20&query=${encodeURIComponent(q)}${groupId ? `&groupId=${groupId}` : ""}${archived ? "&archived=1" : ""}`;
+  const url = `/api/students?page=${page}&size=20&query=${encodeURIComponent(q)}${groupId ? `&groupId=${groupId}` : ""}${gradeFilter ? `&grade=${encodeURIComponent(gradeFilter)}` : ""}&sort=${sort}&dir=${dir}${archived ? "&archived=1" : ""}`;
   const { data, error, loading, reload } = useApi<{ items: StudentRow[]; total: number; page: number; size: number }>(url);
   const groups = useApi<{ items: GroupRow[] }>("/api/groups");
 
@@ -94,14 +101,23 @@ export default function StudentsPage() {
     }
   }
 
-  async function archive(s: StudentRow) {
-    if (!confirm(`Архивировать ученика «${s.full_name}»? История, XP и аудит сохранятся.`)) return;
+  function openCreateModal() {
+    setFormError(null);
+    setOpen(true);
+  }
+
+  async function doArchive() {
+    if (!archiveTarget) return;
+    setArchiving(true);
     try {
-      await api.del(`/api/students/${s.id}`);
+      await api.del(`/api/students/${archiveTarget.id}`);
       toast.success("Ученик архивирован");
+      setArchiveTarget(null);
       reload();
     } catch (e) {
       toast.error(errMsg(e));
+    } finally {
+      setArchiving(false);
     }
   }
 
@@ -112,8 +128,14 @@ export default function StudentsPage() {
   return (
     <div className="animate-fade-up">
       <PageHeader
-        eyebrow="Люди"
-        title={role === "PARENT" ? "Мои дети" : role === "STUDENT" ? "Мой профиль" : "Ученики"}
+        eyebrow={locale === "kz" ? "Адамдар" : locale === "en" ? "People" : "Люди"}
+        title={
+          role === "PARENT"
+            ? locale === "kz" ? "Менің балаларым" : locale === "en" ? "My Children" : "Мои дети"
+            : role === "STUDENT"
+            ? locale === "kz" ? "Менің профилім" : locale === "en" ? "My Profile" : "Мой профиль"
+            : locale === "kz" ? "Оқушылар" : locale === "en" ? "Students" : "Ученики"
+        }
         sub={
           role === "PARENT"
             ? "Только ученики, привязанные к вашему аккаунту родителя."
@@ -123,7 +145,7 @@ export default function StudentsPage() {
         }
         actions={
           canManage ? (
-            <Button icon={<Plus className="h-4 w-4" />} onClick={() => setOpen(true)}>
+            <Button icon={<Plus className="h-4 w-4" />} onClick={openCreateModal}>
               Добавить ученика
             </Button>
           ) : undefined
@@ -146,22 +168,50 @@ export default function StudentsPage() {
             />
           </div>
           {isStaffView && (
-            <Select
-              className="sm:w-64"
-              value={groupId}
-              onChange={(e) => {
-                setGroupId(e.target.value);
-                setPage(1);
-              }}
-              aria-label="Фильтр по группе"
-            >
-              <option value="">Все группы</option>
-              {(groups.data?.items ?? []).map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name}
-                </option>
-              ))}
-            </Select>
+            <>
+              <Select
+                className="sm:w-52"
+                value={groupId}
+                onChange={(e) => {
+                  setGroupId(e.target.value);
+                  setPage(1);
+                }}
+                aria-label="Фильтр по группе"
+              >
+                <option value="">Все группы</option>
+                {(groups.data?.items ?? []).map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.name}
+                  </option>
+                ))}
+              </Select>
+              <input
+                className="input sm:w-36"
+                placeholder="Класс…"
+                value={gradeFilter}
+                onChange={(e) => {
+                  setGradeFilter(e.target.value);
+                  setPage(1);
+                }}
+                aria-label="Фильтр по классу"
+              />
+              <Select
+                className="sm:w-44"
+                value={`${sort}:${dir}`}
+                onChange={(e) => {
+                  const [s, d] = e.target.value.split(":");
+                  setSort(s);
+                  setDir(d);
+                  setPage(1);
+                }}
+                aria-label="Сортировка"
+              >
+                <option value="name:asc">По имени (А–Я)</option>
+                <option value="xp:desc">По XP (убыв.)</option>
+                <option value="xp:asc">По XP (возр.)</option>
+                <option value="created:desc">Сначала новые</option>
+              </Select>
+            </>
           )}
           {canManage && (
             <label className="inline-flex shrink-0 cursor-pointer items-center gap-2 text-sm text-muted">
@@ -194,7 +244,7 @@ export default function StudentsPage() {
             text={q || groupId ? "Попробуйте изменить условия поиска или сбросить фильтры." : "Добавьте первого ученика — для него автоматически создастся приватное портфолио."}
             action={
               canManage ? (
-                <Button icon={<Plus className="h-4 w-4" />} onClick={() => setOpen(true)}>
+                <Button icon={<Plus className="h-4 w-4" />} onClick={openCreateModal}>
                   Добавить ученика
                 </Button>
               ) : undefined
@@ -262,7 +312,7 @@ export default function StudentsPage() {
                             Профиль
                           </Link>
                           {canManage && s.is_active === 1 && (
-                            <button className="btn-icon h-8 w-8 text-muted hover:text-danger" onClick={() => void archive(s)} aria-label={`Архивировать ${s.full_name}`} title="Архивировать">
+                            <button className="btn-icon h-8 w-8 text-muted hover:text-danger" onClick={() => setArchiveTarget(s)} aria-label={`Архивировать ${s.full_name}`} title="Архивировать">
                               <Archive className="h-3.5 w-3.5" />
                             </button>
                           )}
@@ -273,11 +323,11 @@ export default function StudentsPage() {
                 </tbody>
               </table>
             </div>
-            <div className="px-4 pb-4">
-              <Pagination page={data.page} size={data.size} total={data.total} onPage={setPage} />
-            </div>
           </Card>
-          <div className="mt-4 flex items-center justify-between text-xs text-muted">
+          <div className="mt-4">
+            <Pagination page={data.page} size={data.size} total={data.total} onPage={setPage} />
+          </div>
+          <div className="mt-3 flex items-center justify-between text-xs text-muted">
             <span className="inline-flex items-center gap-1.5">
               <Users className="h-3.5 w-3.5" /> Всего: {fmtNum(data.total)}
             </span>
@@ -358,6 +408,15 @@ export default function StudentsPage() {
           )}
         </div>
       </Modal>
+      <ConfirmDialog
+        open={Boolean(archiveTarget)}
+        onClose={() => !archiving && setArchiveTarget(null)}
+        onConfirm={doArchive}
+        loading={archiving}
+        title="Архивировать ученика?"
+        confirmLabel="Архивировать"
+        message={archiveTarget ? `Ученик «${archiveTarget.full_name}» будет переведён в архив. История, XP и аудит сохранятся.` : ""}
+      />
     </div>
   );
 }

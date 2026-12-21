@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
+  Archive,
   ArrowLeft,
   Award,
   BookOpen,
@@ -11,6 +12,7 @@ import {
   FolderKanban,
   Pencil,
   Plus,
+  RotateCcw,
   Star,
   Trash2,
   UserPlus,
@@ -26,6 +28,7 @@ import {
   Badge,
   Button,
   Card,
+  ConfirmDialog,
   EmptyState,
   ErrorState,
   Field,
@@ -50,11 +53,13 @@ export default function StudentDetailPage() {
   const toast = useToast();
   const { data, error, loading, reload } = useApi<any>(`/api/students/${id}`);
   const groupsApi = useApi<{ items: any[] }>("/api/groups");
-  const [tab, setTab] = useState<"overview" | "attendance" | "xp" | "achievements" | "portfolio" | "parents">("overview");
+  const assignmentsApi = useApi<{ items: any[] }>(`/api/assignments?studentId=${id}`);
+  const [tab, setTab] = useState<"overview" | "attendance" | "assignments" | "xp" | "achievements" | "portfolio" | "parents">("overview");
   const [editOpen, setEditOpen] = useState(false);
   const [xpOpen, setXpOpen] = useState(false);
   const [groupOpen, setGroupOpen] = useState(false);
   const [parentOpen, setParentOpen] = useState(false);
+  const [confirmState, setConfirmState] = useState<{ kind: "group" | "parent" | "archive"; id: number; label: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
   const [edit, setEdit] = useState({ fullName: "", email: "", grade: "", birthDate: "", phone: "", notes: "" });
@@ -137,14 +142,31 @@ export default function StudentDetailPage() {
     }
   }
 
-  async function removeGroup(groupId: number) {
-    if (!confirm("Исключить ученика из группы?")) return;
+  async function runConfirmedAction() {
+    if (!confirmState) return;
+    setBusy(true);
     try {
-      await api.del(`/api/students/${id}/groups?groupId=${groupId}`);
-      toast.success("Ученик исключён из группы");
+      if (confirmState.kind === "group") {
+        await api.del(`/api/students/${id}/groups?groupId=${confirmState.id}`);
+        toast.success("Ученик исключён из группы");
+      } else if (confirmState.kind === "parent") {
+        await api.del(`/api/students/${id}/parents?relationId=${confirmState.id}`);
+        toast.success("Связь удалена");
+      } else if (confirmState.kind === "archive") {
+        if (data.isActive) {
+          await api.del(`/api/students/${id}`);
+          toast.success("Ученик архивирован");
+        } else {
+          await api.patch(`/api/students/${id}`, { isActive: true });
+          toast.success("Ученик восстановлен");
+        }
+      }
+      setConfirmState(null);
       reload();
     } catch (e) {
       toast.error(errMsg(e));
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -173,15 +195,8 @@ export default function StudentDetailPage() {
     }
   }
 
-  async function unlinkParent(relationId: number) {
-    if (!confirm("Отвязать родителя от ученика? Родитель потеряет доступ к данным ученика.")) return;
-    try {
-      await api.del(`/api/students/${id}/parents?relationId=${relationId}`);
-      toast.success("Связь удалена");
-      reload();
-    } catch (e) {
-      toast.error(errMsg(e));
-    }
+  function unlinkParent(relationId: number) {
+    setConfirmState({ kind: "parent", id: relationId, label: "Отвязать родителя от ученика? Родитель потеряет доступ к данным ученика." });
   }
 
   const memberGroupIds = new Set((data.groups ?? []).map((g: any) => g.id));
@@ -223,9 +238,26 @@ export default function StudentDetailPage() {
               </Button>
             )}
             {canManage && (
-              <Button variant="secondary" icon={<Pencil className="h-4 w-4" />} onClick={openEdit}>
-                Редактировать
-              </Button>
+              <>
+                <Button variant="secondary" icon={<Pencil className="h-4 w-4" />} onClick={openEdit}>
+                  Редактировать
+                </Button>
+                <Button
+                  variant={data.isActive ? "danger" : "secondary"}
+                  icon={data.isActive ? <Archive className="h-4 w-4" /> : <RotateCcw className="h-4 w-4" />}
+                  onClick={() =>
+                    setConfirmState({
+                      kind: "archive",
+                      id,
+                      label: data.isActive
+                        ? `Перевести ученика «${data.fullName}» в архив? История и XP сохранятся.`
+                        : `Восстановить ученика «${data.fullName}» из архива?`,
+                    })
+                  }
+                >
+                  {data.isActive ? "В архив" : "Восстановить"}
+                </Button>
+              </>
             )}
             {data.portfolio && (can("portfolio.viewAny") || can("portfolio.manageOwn")) && (
               <Link href={`/portfolio?studentId=${id}`} className="btn-secondary">
@@ -250,6 +282,7 @@ export default function StudentDetailPage() {
         tabs={[
           { value: "overview", label: "Обзор" },
           { value: "attendance", label: "Посещаемость", count: (data.attendance ?? []).length },
+          { value: "assignments", label: "Задания", count: (assignmentsApi.data?.items ?? []).length },
           { value: "xp", label: "Реестр XP" },
           { value: "achievements", label: "Достижения", count: (data.achievements ?? []).length },
           { value: "portfolio", label: "Портфолио" },
@@ -285,7 +318,7 @@ export default function StudentDetailPage() {
                       <p className="truncate text-xs text-muted">{g.course || "Курс не назначен"}{g.teacher ? ` · ${g.teacher}` : ""}</p>
                     </div>
                     {canManage && (
-                      <button className="btn-icon h-8 w-8 text-muted hover:text-danger" onClick={() => void removeGroup(g.id)} aria-label="Исключить из группы" title="Исключить из группы">
+                      <button className="btn-icon h-8 w-8 text-muted hover:text-danger" onClick={() => setConfirmState({ kind: "group", id: g.id, label: `Исключить ученика из группы «${g.name}»?` })} aria-label="Исключить из группы" title="Исключить из группы">
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     )}
@@ -324,6 +357,38 @@ export default function StudentDetailPage() {
             )}
           </Card>
         </div>
+      )}
+
+      {tab === "assignments" && (
+        <Card>
+          <SectionTitle title="Задания ученика" sub="Текущие и проверенные задания по группам" />
+          {(assignmentsApi.data?.items ?? []).length === 0 ? (
+            <EmptyState icon={<BookOpen className="h-5 w-5" />} title="Заданий пока нет" />
+          ) : (
+            <div className="space-y-2.5">
+              {(assignmentsApi.data?.items ?? []).map((a: any) => (
+                <Link key={a.id} href={`/assignments?open=${a.id}`} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-elevated/40 p-3.5 hover:border-primary/40">
+                  <div className="min-w-0">
+                    <div className="font-medium text-ink">{a.title}</div>
+                    <div className="text-xs text-muted">{a.group_name}{a.due_at ? ` · до ${fmtDateTime(a.due_at)}` : ""}</div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Badge tone="primary">+{a.xp_reward} XP</Badge>
+                    {a.submission_status === "REVIEWED" ? (
+                      <Badge tone="success">Проверено{a.score != null ? ` (${a.score}/100)` : ""}</Badge>
+                    ) : a.submission_status === "SUBMITTED" ? (
+                      <Badge tone="accent">На проверке</Badge>
+                    ) : a.submission_status === "RETURNED" ? (
+                      <Badge tone="warning">На доработке</Badge>
+                    ) : (
+                      <Badge tone="muted">Не сдано</Badge>
+                    )}
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
+        </Card>
       )}
 
       {tab === "attendance" && (
@@ -585,6 +650,16 @@ export default function StudentDetailPage() {
           </Field>
         </div>
       </Modal>
+      <ConfirmDialog
+        open={Boolean(confirmState)}
+        onClose={() => !busy && setConfirmState(null)}
+        onConfirm={runConfirmedAction}
+        loading={busy}
+        title="Подтвердите действие"
+        confirmLabel="Подтвердить"
+        tone={confirmState?.kind === "archive" && !data.isActive ? "primary" : "danger"}
+        message={confirmState?.label ?? ""}
+      />
     </div>
   );
 }

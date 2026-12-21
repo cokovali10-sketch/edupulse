@@ -73,11 +73,12 @@ export async function verifySessionToken(token: string): Promise<{ userId: numbe
   }
 }
 
-export function sessionCookieOptions() {
+export function sessionCookieOptions(isHttps = false) {
+  const forceHttps = process.env.APP_URL?.startsWith("https://") ?? false;
   return {
     httpOnly: true,
     sameSite: "lax" as const,
-    secure: process.env.NODE_ENV === "production",
+    secure: isHttps || forceHttps,
     path: "/",
     maxAge: SESSION_TTL_SECONDS,
   };

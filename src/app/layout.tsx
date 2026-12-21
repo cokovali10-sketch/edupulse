@@ -3,26 +3,27 @@ import "./globals.css";
 import { Providers } from "@/components/providers";
 
 export const metadata: Metadata = {
-  title: { default: "EduPulse — образовательная экосистема", template: "%s · EduPulse" },
+  title: { default: "EduPulse 6.0 — Spatial EdTech OS", template: "%s · EduPulse" },
   description:
-    "EduPulse — современная платформа управления образовательным центром: посещаемость, геймификация XP и уровней, портфолио, отчёты, Telegram-бот и AI-помощник.",
+    "EduPulse — премиальная образовательная платформа нового поколения: посещаемость, геймификация XP, портфолио, аналитика, Telegram-бот и AI-помощник.",
   applicationName: "EduPulse",
   robots: { index: true, follow: true },
   icons: {
-    icon: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%237867FF'/%3E%3Cstop offset='1' stop-color='%2336C8E8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cpath d='M16 34h8l4-12 8 22 4-10h8' fill='none' stroke='white' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E",
+    icon: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23080A10'/%3E%3Cpath d='M48 18A21 21 0 1 0 51.5 39' fill='none' stroke='%238875FF' stroke-width='4.2' stroke-linecap='round'/%3E%3Cpath d='M32 19L42.5 32L32 45L21.5 32Z' fill='%2365DDF2' fill-opacity='0.22' stroke='%23F4F5FC' stroke-width='3.2' stroke-linejoin='round'/%3E%3Ccircle cx='50' cy='28' r='4.2' fill='%2365DDF2'/%3E%3C/svg%3E",
   },
 };
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#080D18" },
-    { media: "(prefers-color-scheme: light)", color: "#F3F5FA" },
+    { media: "(prefers-color-scheme: dark)", color: "#080A10" },
+    { media: "(prefers-color-scheme: light)", color: "#F6F8FC" },
   ],
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
 };
 
-const themeScript = `(function(){try{var t=localStorage.getItem('edupulse-theme');document.documentElement.dataset.theme=(t==='light'?'light':'dark');}catch(e){document.documentElement.dataset.theme='dark';}})();`;
+const themeScript = `(function(){try{document.documentElement.dataset.concept='cosmic';var t=localStorage.getItem('edupulse-theme');document.documentElement.dataset.theme=(t==='light'?'light':'dark');}catch(e){document.documentElement.dataset.theme='dark';document.documentElement.dataset.concept='cosmic';}})();`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -33,7 +34,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       style={
         {
           "--font-sans": '"Manrope", "Inter", "Segoe UI", system-ui, -apple-system, sans-serif',
-          "--font-display": '"Manrope", "Inter", "Segoe UI", system-ui, sans-serif',
+          "--font-display": '"Unbounded", "Manrope", system-ui, sans-serif',
+          "--font-mono": '"JetBrains Mono", ui-monospace, monospace',
         } as React.CSSProperties
       }
     >
@@ -42,7 +44,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
-          href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Inter:wght@400;500;600&display=swap"
+          href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Manrope:wght@400;500;600;700&family=Unbounded:wght@500;600;700;800&display=swap"
           rel="stylesheet"
         />
       </head>

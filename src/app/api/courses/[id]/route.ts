@@ -1,11 +1,11 @@
 import { z } from "zod";
 import { route, readJson, validate, badRequest, notFound, forbidden } from "@/lib/api";
 import { all, get, run } from "@/lib/db";
-import { isAdmin } from "@/lib/access";
+import { isAdmin, studentOf } from "@/lib/access";
 import { audit } from "@/lib/audit";
 
 function loadCourse(id: number, orgId: number) {
-  return get<{ id: number; org_id: number; title: string; description: string | null; level: string; color: string; is_published: number; created_at: string }>(
+  return get<{ id: number; org_id: number; title: string; description: string | null; level: string; color: string; cover_url: string | null; duration_hours: number | null; is_published: number; created_at: string }>(
     "SELECT * FROM courses WHERE id = ? AND org_id = ?",
     id,
     orgId,
@@ -33,7 +33,15 @@ export const GET = route<{ id: string }>({ permission: "courses.view" }, async (
      WHERE g.course_id = ? AND g.is_active = 1 ORDER BY g.name`,
     id,
   );
-  return { ...c, modules, groups };
+  const st = user.role === "STUDENT" ? studentOf(user.id) : null;
+  const completedIds = st
+    ? all<{ module_id: number }>(
+        "SELECT mc.module_id FROM module_completions mc JOIN course_modules m ON m.id = mc.module_id WHERE mc.student_id = ? AND m.course_id = ?",
+        st.id,
+        id,
+      ).map((r) => r.module_id)
+    : [];
+  return { ...c, modules, groups, completedModuleIds: completedIds };
 });
 
 const patchSchema = z.object({
@@ -41,6 +49,8 @@ const patchSchema = z.object({
   description: z.string().trim().max(3000).nullable().optional(),
   level: z.enum(["Beginner", "Intermediate", "Advanced"]).optional(),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  coverUrl: z.string().trim().max(500).nullable().optional(),
+  durationHours: z.coerce.number().int().min(1).max(2000).nullable().optional(),
   isPublished: z.boolean().optional(),
 });
 
@@ -50,11 +60,13 @@ export const PATCH = route<{ id: string }>({ permission: "courses.manage" }, asy
   if (!c) throw notFound("Курс не найден");
   const body = validate(patchSchema, await readJson(req));
   run(
-    `UPDATE courses SET title = ?, description = ?, level = ?, color = ?, is_published = ? WHERE id = ?`,
+    `UPDATE courses SET title = ?, description = ?, level = ?, color = ?, cover_url = ?, duration_hours = ?, is_published = ? WHERE id = ?`,
     body.title ?? c.title,
     body.description !== undefined ? body.description : c.description,
     body.level ?? c.level,
     body.color ?? c.color,
+    body.coverUrl !== undefined ? body.coverUrl || null : c.cover_url,
+    body.durationHours !== undefined ? body.durationHours : c.duration_hours,
     body.isPublished !== undefined ? (body.isPublished ? 1 : 0) : c.is_published,
     id,
   );

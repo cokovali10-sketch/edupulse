@@ -2,12 +2,13 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { BookOpen, ClipboardCheck, GraduationCap, Pencil, Plus, UserRound, Users } from "lucide-react";
-import { api, errMsg, fmtDateTime, fmtNum } from "@/lib/client";
+import { BookOpen, ClipboardCheck, GraduationCap, Pencil, Plus, Search, UserRound, Users } from "lucide-react";
+import { api, errMsg, fmtDateTime } from "@/lib/client";
 import { useApi } from "@/lib/hooks";
 import { useMe } from "@/lib/me";
+import { resolveTeacherCover } from "@/lib/media";
 import { useToast } from "@/components/providers";
-import { Avatar, Badge, Button, Card, EmptyState, ErrorState, Field, Modal, PageHeader, PageLoader, SectionTitle, StatCard, TableSkeleton, cn } from "@/components/ui";
+import { Avatar, Badge, Button, Card, ConfirmDialog, EmptyState, ErrorState, Field, Modal, PageHeader, PageLoader, SafeImage, SectionTitle, StatCard, TableSkeleton, cn } from "@/components/ui";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -39,6 +40,9 @@ export default function TeachersPage() {
   const [detailId, setDetailId] = useState<number | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [edit, setEdit] = useState({ fullName: "", phone: "", specialization: "", bio: "" });
+  const [search, setSearch] = useState("");
+  const [showArchived, setShowArchived] = useState(false);
+  const [archiveTarget, setArchiveTarget] = useState<TeacherRow | null>(null);
 
   const canManage = can("teachers.manage");
   const detail = useApi<any>(detailId ? `/api/teachers/${detailId}` : null);
@@ -79,16 +83,29 @@ export default function TeachersPage() {
     }
   }
 
-  async function archive(t: TeacherRow) {
-    if (!confirm(`Архивировать преподавателя «${t.full_name}»? Его группы останутся без преподавателя.`)) return;
+  async function doArchive() {
+    if (!archiveTarget) return;
+    setSaving(true);
     try {
-      await api.del(`/api/teachers/${t.id}`);
+      await api.del(`/api/teachers/${archiveTarget.id}`);
       toast.success("Преподаватель архивирован");
+      setArchiveTarget(null);
       reload();
     } catch (e) {
       toast.error(errMsg(e));
+    } finally {
+      setSaving(false);
     }
   }
+
+  const filtered = (data?.items ?? []).filter((t) => {
+    if (!showArchived && !t.is_active) return false;
+    if (search.trim()) {
+      const q = search.trim().toLowerCase();
+      return t.full_name.toLowerCase().includes(q) || (t.specialization || "").toLowerCase().includes(q) || t.email.toLowerCase().includes(q);
+    }
+    return true;
+  });
 
   return (
     <div className="animate-fade-up">
@@ -96,24 +113,54 @@ export default function TeachersPage() {
         eyebrow="Люди"
         title="Преподаватели"
         sub="Состав преподавателей центра, их группы, нагрузка и активность."
-        actions={canManage ? <Button icon={<Plus className="h-4 w-4" />} onClick={() => setOpen(true)}>Добавить преподавателя</Button> : undefined}
+        actions={canManage ? <Button icon={<Plus className="h-4 w-4" />} onClick={() => { setFormError(null); setOpen(true); }}>Добавить преподавателя</Button> : undefined}
       />
+
+      <Card className="mb-5" padded={false}>
+        <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+            <input
+              className="input pl-10"
+              placeholder="Поиск по ФИО, специализации или email…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+          <label className="inline-flex shrink-0 cursor-pointer items-center gap-2 text-sm text-muted">
+            <input
+              type="checkbox"
+              className="h-4 w-4 accent-[rgb(var(--c-primary))]"
+              checked={showArchived}
+              onChange={(e) => setShowArchived(e.target.checked)}
+            />
+            Показать архив
+          </label>
+        </div>
+      </Card>
 
       {loading && !data ? (
         <Card><TableSkeleton rows={6} /></Card>
       ) : error && !data ? (
         <ErrorState message={error} onRetry={reload} />
-      ) : !data || data.items.length === 0 ? (
+      ) : filtered.length === 0 ? (
         <Card>
-          <EmptyState icon={<UserRound className="h-5 w-5" />} title="Преподавателей пока нет" text="Добавьте преподавателя, назначьте ему группу — и он сможет вести журнал и проверять задания." action={canManage ? <Button icon={<Plus className="h-4 w-4" />} onClick={() => setOpen(true)}>Добавить преподавателя</Button> : undefined} />
+          <EmptyState icon={<UserRound className="h-5 w-5" />} title="Преподавателей не найдено" text="Измените фильтры поиска или добавьте преподавателя." action={canManage ? <Button icon={<Plus className="h-4 w-4" />} onClick={() => { setFormError(null); setOpen(true); }}>Добавить преподавателя</Button> : undefined} />
         </Card>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {data.items.map((t) => (
-            <Card key={t.id} className={cn("card-hover flex flex-col", !t.is_active && "opacity-60")}>
+          {filtered.map((t, idx) => {
+            const cover = resolveTeacherCover(idx);
+            return (
+            <Card key={t.id} padded={false} className={cn("card-hover flex flex-col overflow-hidden", !t.is_active && "opacity-60")}>
+              <div className="relative h-28 w-full overflow-hidden">
+                <SafeImage src={cover.url} alt={cover.alt} className="h-full w-full" />
+                <div className="absolute inset-0 bg-gradient-to-t from-surface via-surface/35 to-transparent" />
+              </div>
+              <div className="flex flex-1 flex-col p-5 pt-0 -mt-7 relative">
               <div className="flex items-start gap-3">
-                <Avatar name={t.full_name} color={t.avatar_color} size={48} />
-                <div className="min-w-0 flex-1">
+                <Avatar name={t.full_name} color={t.avatar_color} size={52} className="ring-4 ring-surface" />
+                <div className="min-w-0 flex-1 pt-5">
                   <p className="truncate font-semibold">{t.full_name}</p>
                   <p className="truncate text-xs text-muted">{t.email}</p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
@@ -123,7 +170,7 @@ export default function TeachersPage() {
                   </div>
                 </div>
               </div>
-              <div className="mt-4 grid grid-cols-3 gap-2 rounded-2xl border border-line/10 bg-ink/[0.025] p-3 text-center">
+              <div className="mt-4 grid grid-cols-3 gap-2 rounded-2xl border border-border/70 bg-bg-alt/60 p-3 text-center">
                 <div><p className="font-display text-lg font-bold">{t.groups}</p><p className="text-[11px] text-muted">групп</p></div>
                 <div><p className="font-display text-lg font-bold">{t.students}</p><p className="text-[11px] text-muted">учеников</p></div>
                 <div><p className="font-display text-lg font-bold">{t.sessions}</p><p className="text-[11px] text-muted">занятий</p></div>
@@ -133,13 +180,15 @@ export default function TeachersPage() {
                   Подробнее
                 </Button>
                 {canManage && t.is_active === 1 && (
-                  <Button variant="ghost" size="sm" onClick={() => void archive(t)}>
+                  <Button variant="ghost" size="sm" onClick={() => setArchiveTarget(t)}>
                     Архив
                   </Button>
                 )}
               </div>
+              </div>
             </Card>
-          ))}
+          );
+          })}
         </div>
       )}
 
@@ -164,15 +213,21 @@ export default function TeachersPage() {
         subtitle={detail.data?.specialization || detail.data?.email || undefined}
         size="xl"
         footer={
-          detail.data && canManage ? (
-            <>
-              <Button variant="ghost" onClick={() => { setDetailId(null); setEditOpen(false); }}>Закрыть</Button>
-              {!editOpen ? (
-                <Button variant="secondary" icon={<Pencil className="h-4 w-4" />} onClick={() => { setEdit({ fullName: detail.data.full_name, phone: detail.data.phone ?? "", specialization: detail.data.specialization ?? "", bio: detail.data.bio ?? "" }); setEditOpen(true); }}>Редактировать</Button>
-              ) : (
-                <Button onClick={() => void saveEdit()} loading={saving}>Сохранить изменения</Button>
-              )}
-            </>
+          detail.data ? (
+            canManage ? (
+              <>
+                <Button variant="ghost" onClick={() => { if (editOpen) setEditOpen(false); else { setDetailId(null); setEditOpen(false); } }}>
+                  {editOpen ? "Отмена" : "Закрыть"}
+                </Button>
+                {!editOpen ? (
+                  <Button variant="secondary" icon={<Pencil className="h-4 w-4" />} onClick={() => { setEdit({ fullName: detail.data.full_name, phone: detail.data.phone ?? "", specialization: detail.data.specialization ?? "", bio: detail.data.bio ?? "" }); setEditOpen(true); }}>Редактировать</Button>
+                ) : (
+                  <Button onClick={() => void saveEdit()} loading={saving}>Сохранить изменения</Button>
+                )}
+              </>
+            ) : (
+              <Button variant="ghost" onClick={() => setDetailId(null)}>Закрыть</Button>
+            )
           ) : undefined
         }
       >
@@ -244,6 +299,15 @@ export default function TeachersPage() {
           </div>
         )}
       </Modal>
+      <ConfirmDialog
+        open={Boolean(archiveTarget)}
+        onClose={() => !saving && setArchiveTarget(null)}
+        onConfirm={doArchive}
+        loading={saving}
+        title="Архивировать преподавателя?"
+        confirmLabel="Архивировать"
+        message={archiveTarget ? `Преподаватель «${archiveTarget.full_name}» будет переведён в архив. Его группы останутся без преподавателя.` : ""}
+      />
     </div>
   );
 }

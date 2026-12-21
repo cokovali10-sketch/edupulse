@@ -1,4 +1,4 @@
-import { all, get } from "./db";
+import { all, get, parseJson } from "./db";
 import { getOrgSettings } from "./settings";
 import { ensureSession } from "./attendance";
 
@@ -43,6 +43,27 @@ export function sessionDetail(sessionId: number) {
   const settings = getOrgSettings(s.org_id);
   const counts = { PRESENT: 0, ABSENT: 0, LATE: 0, EXCUSED: 0 } as Record<string, number>;
   for (const m of members) if (m.status) counts[m.status] = (counts[m.status] ?? 0) + 1;
+  const studentNames = new Map(members.map((m) => [m.student_id, m.full_name]));
+  const corrections = all<{ id: number; actor_name: string | null; action: string; meta: string | null; created_at: string }>(
+    `SELECT id, actor_name, action, meta, created_at FROM audit_logs
+     WHERE org_id = ? AND entity_type = 'attendance' AND action IN ('attendance.correct','attendance.update')
+       AND json_extract(meta, '$.sessionId') = ?
+     ORDER BY id DESC LIMIT 40`,
+    s.org_id,
+    sessionId,
+  ).map((c) => {
+    const meta = parseJson<{ studentId?: number; from?: string; to?: string }>(c.meta, {});
+    return {
+      id: c.id,
+      actorName: c.actor_name,
+      action: c.action,
+      studentId: meta.studentId ?? null,
+      studentName: meta.studentId ? studentNames.get(meta.studentId) ?? `#${meta.studentId}` : null,
+      from: meta.from ?? null,
+      to: meta.to ?? null,
+      createdAt: c.created_at,
+    };
+  });
   return {
     session: {
       id: s.id,
@@ -61,6 +82,7 @@ export function sessionDetail(sessionId: number) {
     },
     members,
     counts,
+    corrections,
     marked: members.filter((m) => m.status).length,
     total: members.length,
     xpRules: settings.gamification.attendanceXp,

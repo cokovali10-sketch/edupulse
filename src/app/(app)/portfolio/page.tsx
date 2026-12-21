@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   Archive,
+  Award,
+  BookOpen,
   CheckCircle2,
   ExternalLink,
   Eye,
@@ -24,18 +26,22 @@ import {
 import { api, errMsg, fmtDateTime, fmtRelative } from "@/lib/client";
 import { useApi } from "@/lib/hooks";
 import { useMe } from "@/lib/me";
+import { resolveProjectCover } from "@/lib/media";
 import { useToast } from "@/components/providers";
 import {
   Avatar,
   Badge,
   Button,
   Card,
+  ConfirmDialog,
   EmptyState,
   ErrorState,
   Field,
   Modal,
   PageHeader,
   PageLoader,
+  RarityBadge,
+  SafeImage,
   SectionTitle,
   Select,
   StatCard,
@@ -192,14 +198,18 @@ function PortfolioInner() {
 function ModerationTab({ mod, onOpen, onChanged }: { mod: any; onOpen: (studentId: number) => void; onChanged: () => void }) {
   const toast = useToast();
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [confirmMod, setConfirmMod] = useState<{ studentId: number; action: "reject" | "unpublish" } | null>(null);
 
-  async function moderate(studentId: number, action: "approve" | "reject" | "unpublish") {
-    if (action === "reject" && !confirm("Отклонить публикацию? Портфолио вернётся в приватный режим, ученик получит уведомление.")) return;
-    if (action === "unpublish" && !confirm("Снять портфолио с публикации? Публичная ссылка перестанет открываться.")) return;
+  async function moderate(studentId: number, action: "approve" | "reject" | "unpublish", confirmed = false) {
+    if ((action === "reject" || action === "unpublish") && !confirmed) {
+      setConfirmMod({ studentId, action });
+      return;
+    }
     setBusyId(studentId);
     try {
       await api.patch("/api/portfolio", action === "unpublish" ? { studentId, isPublic: false } : { studentId, moderation: action });
       toast.success(action === "approve" ? "Портфолио опубликовано" : action === "reject" ? "Публикация отклонена, ученик уведомлён" : "Портфолио снято с публикации");
+      setConfirmMod(null);
       mod.reload();
       onChanged();
     } catch (e) {
@@ -234,6 +244,20 @@ function ModerationTab({ mod, onOpen, onChanged }: { mod: any; onOpen: (studentI
 
       <ModerationList title="Ожидают решения" sub="Проверьте описание и проекты перед публикацией. На публичной странице не показываются фамилия целиком, email, телефон и оценки." items={pending} busyId={busyId} onOpen={onOpen} onModerate={moderate} />
       <ModerationList title="Опубликованные портфолио" sub="Доступны по публичной ссылке /p/<slug>. Публикацию можно отозвать в любой момент." items={published} busyId={busyId} onOpen={onOpen} onModerate={moderate} />
+
+      <ConfirmDialog
+        open={Boolean(confirmMod)}
+        onClose={() => busyId === null && setConfirmMod(null)}
+        onConfirm={() => { if (confirmMod) void moderate(confirmMod.studentId, confirmMod.action, true); }}
+        loading={busyId !== null}
+        title={confirmMod?.action === "reject" ? "Отклонить публикацию?" : "Снять портфолио с публикации?"}
+        confirmLabel={confirmMod?.action === "reject" ? "Отклонить" : "Снять"}
+        message={
+          confirmMod?.action === "reject"
+            ? "Портфолио вернётся в приватный режим, а ученик получит уведомление."
+            : "Публичная ссылка перестанет открываться до повторной публикации."
+        }
+      />
     </div>
   );
 }
@@ -378,11 +402,11 @@ function PortfolioEditor({ studentId, slugPreview }: { studentId: string; slugPr
     }
   }
 
-  async function moderate(action: "approve" | "reject") {
+  async function moderate(action: "approve" | "reject" | "unpublish") {
     setBusy(true);
     try {
-      await api.patch("/api/portfolio", { studentId: Number(p.student_id), moderation: action });
-      toast.success(action === "approve" ? "Портфолио опубликовано" : "Публикация отклонена, ученик уведомлён");
+      await api.patch("/api/portfolio", action === "unpublish" ? { studentId: Number(p.student_id), isPublic: false } : { studentId: Number(p.student_id), moderation: action });
+      toast.success(action === "approve" ? "Портфолио опубликовано" : action === "reject" ? "Публикация отклонена, ученик уведомлён" : "Портфолио снято с публикации");
       reload();
     } catch (e) {
       toast.error(errMsg(e));
@@ -553,7 +577,7 @@ function PortfolioEditor({ studentId, slugPreview }: { studentId: string; slugPr
                 </>
               )}
               {state === 1 && (
-                <Button size="sm" variant="secondary" icon={<Undo2 className="h-3.5 w-3.5" />} loading={busy} onClick={() => void moderate("reject")}>Снять с публикации</Button>
+                <Button size="sm" variant="secondary" icon={<Undo2 className="h-3.5 w-3.5" />} loading={busy} onClick={() => void moderate("unpublish")}>Снять с публикации</Button>
               )}
               {state === 0 && <p className="text-xs text-muted">Портфолио приватное — ученик ещё не запрашивал публикацию.</p>}
             </div>
@@ -583,9 +607,15 @@ function PortfolioEditor({ studentId, slugPreview }: { studentId: string; slugPr
             />
           </Card>
         ) : (
-          <div className="grid gap-4 lg:grid-cols-2">
-            {projects.map((pr) => (
-              <Card key={pr.id} className="flex flex-col">
+          <div className="grid gap-5 lg:grid-cols-2">
+            {projects.map((pr, idx) => {
+              const cover = resolveProjectCover(pr.category, pr.image_url, idx);
+              return (
+              <Card key={pr.id} padded={false} className="flex flex-col overflow-hidden">
+                <div className="relative h-40 w-full overflow-hidden">
+                  <SafeImage src={cover.url} alt={pr.title} fallbackColor={pr.course_color || "#8B5CF6"} className="h-full w-full" />
+                </div>
+                <div className="flex flex-1 flex-col p-5">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -618,11 +648,48 @@ function PortfolioEditor({ studentId, slugPreview }: { studentId: string; slugPr
                   </div>
                 )}
                 <p className="mt-3 text-[11px] text-muted">Добавлен {fmtDateTime(pr.created_at)}</p>
+                </div>
               </Card>
-            ))}
+            );
+            })}
           </div>
         )}
       </div>
+
+      {(Array.isArray(p.achievements) && p.achievements.length > 0) || (Array.isArray(p.completedCourses) && p.completedCourses.length > 0) ? (
+        <div className="grid gap-5 lg:grid-cols-2">
+          <Card>
+            <SectionTitle title={<span className="inline-flex items-center gap-2"><Award className="h-4 w-4 text-warning" /> Достижения</span>} />
+            {!p.achievements?.length ? (
+              <p className="text-xs text-muted">Достижений пока нет.</p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {p.achievements.map((a: any) => (
+                  <div key={a.id} className="inline-flex items-center gap-2 rounded-xl border border-border bg-elevated/45 px-3 py-1.5 text-xs">
+                    <span className="font-medium text-ink">{a.name}</span>
+                    <RarityBadge rarity={a.rarity} />
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+          <Card>
+            <SectionTitle title={<span className="inline-flex items-center gap-2"><BookOpen className="h-4 w-4 text-accent" /> Пройденные курсы</span>} />
+            {!p.completedCourses?.length ? (
+              <p className="text-xs text-muted">Курсов пока не завершено.</p>
+            ) : (
+              <div className="space-y-2">
+                {p.completedCourses.map((c: any) => (
+                  <div key={c.id} className="flex items-center justify-between rounded-xl border border-border bg-elevated/45 px-3 py-2 text-xs">
+                    <span className="font-medium text-ink">{c.title}</span>
+                    <Badge tone="success">{c.completed_modules}/{c.total_modules} мод.</Badge>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+        </div>
+      ) : null}
 
       {/* Project modal */}
       <Modal

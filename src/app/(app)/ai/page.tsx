@@ -18,8 +18,9 @@ import {
 import { api, errMsg, fmtDateTime, fmtRelative } from "@/lib/client";
 import { useApi } from "@/lib/hooks";
 import { useMe } from "@/lib/me";
-import { useToast } from "@/components/providers";
-import { Button, Card, EmptyState, ErrorState, PageHeader, PageLoader, cn } from "@/components/ui";
+import { useI18n, useToast } from "@/components/providers";
+import { Button, Card, ConfirmDialog, EmptyState, ErrorState, PageHeader, PageLoader, cn } from "@/components/ui";
+import { NeuralCoreDynamic } from "@/components/three/neural-core-dynamic";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -84,6 +85,7 @@ const TOOL_LABELS: Record<string, string> = {
 export default function AiPage() {
   const { me, role, loading: meLoading } = useMe();
   const toast = useToast();
+  const { locale } = useI18n();
   const status = useApi<any>("/api/ai/status");
   const convs = useApi<{ items: Conversation[] }>("/api/ai/conversations");
 
@@ -94,9 +96,14 @@ export default function AiPage() {
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const [meta, setMeta] = useState<{ provider: string; model: string } | null>(null);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [confirmDelId, setConfirmDelId] = useState<number | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.innerWidth >= 1024) setSidebarOpen(true);
+  }, []);
 
   const enabled = status.data?.enabled !== false;
 
@@ -134,7 +141,11 @@ export default function AiPage() {
     setMessages((m) => [...m, tempUser, tempAssistant]);
     setSending(true);
     try {
-      const res = await api.post<any>("/api/ai/chat", { conversationId: activeId, message: text });
+      const res = await api.post<any>("/api/ai/chat", {
+        conversationId: activeId,
+        message: text,
+        context: { path: "/ai", label: "AI-помощник" },
+      });
       setActiveId(res.conversationId);
       setMeta({ provider: res.provider, model: res.model });
       setMessages((m) =>
@@ -154,13 +165,18 @@ export default function AiPage() {
     }
   }
 
-  async function removeConversation(id: number, e: React.MouseEvent) {
+  function removeConversation(id: number, e: React.MouseEvent) {
     e.stopPropagation();
-    if (!confirm("Удалить этот диалог и всю его историю? Действие необратимо.")) return;
+    setConfirmDelId(id);
+  }
+
+  async function doRemoveConversation() {
+    if (!confirmDelId) return;
     try {
-      await api.del(`/api/ai/conversations/${id}`);
+      await api.del(`/api/ai/conversations/${confirmDelId}`);
       toast.success("Диалог удалён");
-      if (activeId === id) await openConversation(null);
+      if (activeId === confirmDelId) await openConversation(null);
+      setConfirmDelId(null);
       convs.reload();
     } catch (err) {
       toast.error(errMsg(err));
@@ -182,8 +198,8 @@ export default function AiPage() {
   return (
     <div className="animate-fade-up">
       <PageHeader
-        eyebrow="Развитие"
-        title="AI-помощник"
+        eyebrow={locale === "kz" ? "Даму" : locale === "en" ? "Growth" : "Развитие"}
+        title={locale === "kz" ? "AI-көмекші" : locale === "en" ? "AI Assistant" : "AI-помощник"}
         sub="Задавайте вопросы об обучении: помощник отвечает только по данным вашего центра и вашим правам доступа. Каждый запрос к данным проходит серверную проверку разрешений."
         actions={
           <Button variant="secondary" icon={<MessageSquarePlus className="h-4 w-4" />} onClick={newChat}>
@@ -242,7 +258,14 @@ export default function AiPage() {
       ) : (
         <div className="grid gap-5 lg:grid-cols-[300px_1fr]">
           {/* History sidebar */}
-          <div className={cn("lg:block", sidebarOpen ? "block" : "hidden")}>
+          <div className={cn("space-y-4 lg:block", sidebarOpen ? "block" : "hidden")}>
+            <Card variant="elevated" className="surface-crystal hidden overflow-hidden p-3 lg:block">
+              <div className="mb-1 flex items-center justify-between text-[11px]">
+                <span className="font-semibold text-primary">Quantum Core</span>
+                <span className="text-muted">{sending ? "Thinking…" : "Ready"}</span>
+              </div>
+              <NeuralCoreDynamic size="sm" mode={sending ? "thinking" : "idle"} />
+            </Card>
             <Card padded={false} className="lg:sticky lg:top-20">
               <div className="flex items-center justify-between border-b border-line/10 px-4 py-3">
                 <h2 className="text-sm font-semibold">История диалогов</h2>
@@ -356,6 +379,26 @@ export default function AiPage() {
             )}
 
             <div className="border-t border-line/10 p-3 sm:p-4">
+              <div className="no-scrollbar mb-2.5 flex gap-1.5 overflow-x-auto">
+                {[
+                  ["/schedule", "Расписание"],
+                  ["/progress", "Прогресс"],
+                  ["/attendance", "Посещаемость"],
+                  ["/assignments", "Задания"],
+                  ["/rules", "Правила"],
+                  ...(role === "TEACHER" || role === "ADMIN" || role === "SUPER_ADMIN" ? [["/risk", "Кому нужна помощь"]] : []),
+                ].map(([cmd, lbl]) => (
+                  <button
+                    key={cmd}
+                    type="button"
+                    disabled={sending}
+                    onClick={() => void send(cmd)}
+                    className="shrink-0 rounded-lg border border-border bg-elevated/60 px-2.5 py-1 text-[11px] font-medium text-muted transition-colors hover:border-primary/40 hover:text-ink"
+                  >
+                    <span className="text-accent">{cmd}</span> · {lbl}
+                  </button>
+                ))}
+              </div>
               <div className="flex items-end gap-2">
                 <textarea
                   ref={inputRef}
@@ -391,6 +434,48 @@ export default function AiPage() {
           </Card>
         </div>
       )}
+
+      <ConfirmDialog
+        open={confirmDelId !== null}
+        onClose={() => setConfirmDelId(null)}
+        onConfirm={doRemoveConversation}
+        title="Удалить диалог?"
+        confirmLabel="Удалить"
+        message="Диалог и вся его история будут удалены без возможности восстановления."
+      />
+    </div>
+  );
+}
+
+function renderInline(text: string): React.ReactNode[] {
+  return text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).map((part, i) => {
+    if (part.startsWith("**") && part.endsWith("**")) {
+      return <strong key={i} className="font-semibold text-ink">{part.slice(2, -2)}</strong>;
+    }
+    if (part.startsWith("`") && part.endsWith("`")) {
+      return <code key={i} className="rounded bg-bg/60 px-1 py-0.5 font-mono text-[12px] text-accent">{part.slice(1, -1)}</code>;
+    }
+    return <span key={i}>{part}</span>;
+  });
+}
+
+function FormattedReply({ text }: { text: string }) {
+  const lines = text.split("\n");
+  return (
+    <div className="space-y-1.5 break-words">
+      {lines.map((line, idx) => {
+        const t = line.trim();
+        if (!t) return <div key={idx} className="h-1" />;
+        if (t.startsWith("• ") || t.startsWith("- ")) {
+          return (
+            <div key={idx} className="flex gap-2 pl-1">
+              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
+              <span>{renderInline(t.slice(2))}</span>
+            </div>
+          );
+        }
+        return <p key={idx}>{renderInline(line)}</p>;
+      })}
     </div>
   );
 }
@@ -418,8 +503,10 @@ function ChatBubble({ m }: { m: ChatMessage }) {
               <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-accent [animation-delay:-0.1s]" />
               <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-accent" />
             </span>
-          ) : (
+          ) : isUser ? (
             <p className="whitespace-pre-line break-words">{m.content}</p>
+          ) : (
+            <FormattedReply text={m.content} />
           )}
         </div>
         {!isUser && !m.pending && tools.length > 0 && (

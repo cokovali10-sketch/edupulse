@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   BarChart3,
   CalendarDays,
@@ -20,8 +20,9 @@ import {
 import { errMsg, fmtNum, SOURCE_RU } from "@/lib/client";
 import { useApi } from "@/lib/hooks";
 import { useMe } from "@/lib/me";
-import { useToast } from "@/components/providers";
+import { useI18n, useToast } from "@/components/providers";
 import { ReportTrendChart, XpSourceChart } from "@/components/charts";
+import { NeuralCoreDynamic } from "@/components/three/neural-core-dynamic";
 import { Avatar, Badge, Button, Card, EmptyState, ErrorState, Field, PageHeader, PageLoader, ProgressBar, SectionTitle, Select, StatCard, TableSkeleton, cn } from "@/components/ui";
 import { addDaysYmd, startOfDayIso, ymdInTz } from "@/lib/tz";
 
@@ -38,25 +39,38 @@ const EXPORT_TYPES: { value: string; label: string; icon: React.ReactNode }[] = 
 export default function ReportsPage() {
   const { me, can, role, loading: meLoading } = useMe();
   const toast = useToast();
+  const { locale } = useI18n();
   const tz = me?.org?.timezone || "UTC";
-  const today = me ? ymdInTz(new Date(), tz) : "";
   const [from, setFrom] = useState(() => addDaysYmd(ymdInTz(new Date(), "UTC"), -29));
   const [to, setTo] = useState(() => ymdInTz(new Date(), "UTC"));
+  const [tzInit, setTzInit] = useState(false);
   const [groupId, setGroupId] = useState("");
+  const [teacherId, setTeacherId] = useState("");
   const [exportType, setExportType] = useState("attendance");
   const [exportFormat, setExportFormat] = useState<"csv" | "xlsx">("xlsx");
+  const [exporting, setExporting] = useState(false);
   const [tab, setTab] = useState<"groups" | "students" | "teachers">("groups");
 
+  useEffect(() => {
+    if (me && !tzInit) {
+      const todayTz = ymdInTz(new Date(), tz);
+      setFrom(addDaysYmd(todayTz, -29));
+      setTo(todayTz);
+      setTzInit(true);
+    }
+  }, [me, tz, tzInit]);
+
   const groups = useApi<{ items: any[] }>(can("groups.view") ? "/api/groups" : null);
+  const teachers = useApi<{ items: any[] }>(can("teachers.manage") ? "/api/teachers" : null);
 
   const { fromIso, toIso, query, periodError } = useMemo(() => {
     if (!from || !to) return { fromIso: "", toIso: "", query: "", periodError: null as string | null };
     if (to < from) return { fromIso: "", toIso: "", query: "", periodError: "Дата окончания должна быть позже даты начала" };
     const f = startOfDayIso(from, tz);
     const t = startOfDayIso(addDaysYmd(to, 1), tz);
-    const q = `from=${encodeURIComponent(f)}&to=${encodeURIComponent(t)}${groupId ? `&groupId=${groupId}` : ""}`;
+    const q = `from=${encodeURIComponent(f)}&to=${encodeURIComponent(t)}${groupId ? `&groupId=${groupId}` : ""}${teacherId ? `&teacherId=${teacherId}` : ""}`;
     return { fromIso: f, toIso: t, query: q, periodError: null };
-  }, [from, to, groupId, tz]);
+  }, [from, to, groupId, teacherId, tz]);
 
   const { data, error, loading, reload } = useApi<any>(!meLoading && query ? `/api/reports/overview?${query}` : null);
 
@@ -70,9 +84,34 @@ export default function ReportsPage() {
   ];
   const canExport = can("reports.export");
 
-  function setPreset(days: number) {
-    setFrom(addDaysYmd(ymdInTz(new Date(), tz), -(days - 1)));
-    setTo(ymdInTz(new Date(), tz));
+  async function downloadExport() {
+    if (periodError) {
+      toast.error(periodError);
+      return;
+    }
+    if (!query) return;
+    setExporting(true);
+    try {
+      const res = await fetch(exportUrl(exportType, exportFormat), { credentials: "same-origin" });
+      if (!res.ok) {
+        const j = await res.json().catch(() => null);
+        throw new Error(j?.error || `Ошибка экспорта (${res.status})`);
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `edupulse-${exportType}-${from}.${exportFormat}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast.success(`Отчёт «${EXPORT_TYPES.find((t) => t.value === exportType)?.label}» (${exportFormat.toUpperCase()}) скачан`);
+    } catch (e) {
+      toast.error(errMsg(e));
+    } finally {
+      setExporting(false);
+    }
   }
 
   const s = data?.summary;
@@ -81,8 +120,8 @@ export default function ReportsPage() {
   return (
     <div className="animate-fade-up">
       <PageHeader
-        eyebrow="Аналитика"
-        title="Отчёты и экспорт"
+        eyebrow={locale === "kz" ? "Аналитика" : locale === "en" ? "Analytics" : "Аналитика"}
+        title={locale === "kz" ? "Есептер және экспорт" : locale === "en" ? "Reports & Export" : "Отчёты и экспорт"}
         sub={
           role === "TEACHER"
             ? "Аналитика по вашим группам: посещаемость, динамика, ученики и начисленный XP. Экспорт доступен в CSV и XLSX."
@@ -111,13 +150,31 @@ export default function ReportsPage() {
           </Field>
           <div className="flex flex-wrap gap-1.5 pb-1">
             {quickPresets.map((p) => (
-              <button key={p.days} type="button" onClick={() => setPreset(p.days)} className="rounded-lg border border-line/20 px-2.5 py-1.5 text-xs font-medium text-muted transition-colors hover:border-primary/40 hover:text-ink">
+              <button
+                key={p.days}
+                type="button"
+                onClick={() => {
+                  setFrom(addDaysYmd(ymdInTz(new Date(), tz), -(p.days - 1)));
+                  setTo(ymdInTz(new Date(), tz));
+                }}
+                className="rounded-lg border border-line/20 px-2.5 py-1.5 text-xs font-medium text-muted transition-colors hover:border-primary/40 hover:text-ink"
+              >
                 {p.label}
               </button>
             ))}
           </div>
+          {can("teachers.manage") && (
+            <Field label="Преподаватель" className="w-full sm:w-52 lg:ml-auto">
+              <Select value={teacherId} onChange={(e) => setTeacherId(e.target.value)}>
+                <option value="">Все преподаватели</option>
+                {(teachers.data?.items ?? []).map((t: any) => (
+                  <option key={t.id} value={t.id}>{t.full_name}</option>
+                ))}
+              </Select>
+            </Field>
+          )}
           {can("groups.view") && (
-            <Field label="Группа" className="w-full sm:w-64 lg:ml-auto">
+            <Field label="Группа" className={cn("w-full sm:w-56", !can("teachers.manage") && "lg:ml-auto")}>
               <Select value={groupId} onChange={(e) => setGroupId(e.target.value)}>
                 <option value="">{role === "TEACHER" ? "Все мои группы" : "Все группы центра"}</option>
                 {(groups.data?.items ?? []).map((g: any) => (
@@ -166,9 +223,9 @@ export default function ReportsPage() {
             </div>
           )}
 
-          {/* Charts */}
-          <div className="mb-6 grid gap-5 xl:grid-cols-[1.6fr_1fr]">
-            <Card>
+          {/* Charts + Analytics 3D */}
+          <div className="mb-6 grid gap-5 xl:grid-cols-[1.45fr_1fr_0.75fr]">
+            <Card variant="data">
               <SectionTitle title="Динамика посещаемости" sub="Ежедневные отметки за период: присутствия, опоздания, пропуски" />
               {data.trend.some((t: any) => t.present + t.late + t.absent + t.excused > 0) ? (
                 <ReportTrendChart data={data.trend} />
@@ -176,13 +233,20 @@ export default function ReportsPage() {
                 <EmptyState icon={<BarChart3 className="h-5 w-5" />} title="Нет данных для графика" text="За выбранный период отметок посещаемости нет." className="py-14" />
               )}
             </Card>
-            <Card>
+            <Card variant="data">
               <SectionTitle title="Структура XP" sub="Из чего складываются начисления за период" />
               {data.xpBySource.length > 0 ? (
                 <XpSourceChart data={data.xpBySource.map((x: any) => ({ source: x.source, amount: x.amount, label: SOURCE_RU[x.source] ?? x.source }))} />
               ) : (
                 <EmptyState icon={<Sparkles className="h-5 w-5" />} title="XP не начислялись" text="За период активных начислений XP нет." className="py-14" />
               )}
+            </Card>
+            <Card variant="elevated" className="surface-crystal hidden flex-col justify-between overflow-hidden xl:flex">
+              <div>
+                <p className="eyebrow text-primary">Analytics Core</p>
+                <p className="mt-1 text-xs text-muted">Пространственная матрица данных</p>
+              </div>
+              <NeuralCoreDynamic size="sm" variant="analytics" mode="focus" />
             </Card>
           </div>
 
@@ -379,19 +443,15 @@ export default function ReportsPage() {
                     </div>
                   </div>
                 </div>
-                <a
-                  href={query ? exportUrl(exportType, exportFormat) : undefined}
-                  className={cn("btn-primary w-full justify-center lg:w-auto", !query && "pointer-events-none opacity-50")}
-                  onClick={() => {
-                    if (periodError) {
-                      toast.error(periodError);
-                      return;
-                    }
-                    toast.success(`Экспорт «${EXPORT_TYPES.find((t) => t.value === exportType)?.label}» (${exportFormat.toUpperCase()}) — загрузка файла началась`);
-                  }}
+                <Button
+                  className="w-full justify-center lg:w-auto"
+                  disabled={!query || exporting}
+                  loading={exporting}
+                  icon={<Download className="h-4 w-4" />}
+                  onClick={() => void downloadExport()}
                 >
-                  <Download className="h-4 w-4" /> Скачать {exportFormat.toUpperCase()}
-                </a>
+                  Скачать {exportFormat.toUpperCase()}
+                </Button>
               </div>
               <div className="mt-4 grid gap-2 text-xs text-muted sm:grid-cols-3">
                 <p className="flex gap-2"><Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" /> CSV: UTF-8 с BOM, разделитель «;», защита от формул-инъекций.</p>

@@ -141,7 +141,7 @@ export default function LeaderboardPage() {
                   key={r.studentId}
                   className={cn(
                     "card card-pad relative overflow-hidden text-center",
-                    isFirst ? "border-warning/40 sm:-mt-3 sm:pb-8" : place === 2 ? "sm:mt-2" : "sm:mt-5",
+                    isFirst ? "order-1 border-warning/40 sm:order-2 sm:-mt-3 sm:pb-8" : place === 2 ? "order-2 sm:order-1 sm:mt-2" : "order-3 sm:mt-5",
                   )}
                 >
                   <div className={cn("pointer-events-none absolute -top-16 left-1/2 h-40 w-40 -translate-x-1/2 rounded-full blur-3xl", isFirst ? "bg-warning/30" : place === 2 ? "bg-secondary/20" : "bg-accent/20")} />
@@ -181,7 +181,26 @@ export default function LeaderboardPage() {
               <div className="p-4 pb-0 sm:p-5 sm:pb-0">
                 <SectionTitle title="Далее в рейтинге" sub={showAllNames ? "Нажмите на имя, чтобы открыть профиль ученика" : "Список лучших учеников"} />
               </div>
-              <div className="table-wrap">
+              <div className="divide-y divide-border/60 md:hidden">
+                {rest.map((r) => (
+                  <div key={r.studentId} className="flex items-center justify-between gap-3 px-4 py-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="w-7 shrink-0 font-display text-sm font-bold text-muted">#{r.rank}</span>
+                      <Avatar name={r.name} color={r.avatarColor} size={32} />
+                      <div className="min-w-0">
+                        {showAllNames ? (
+                          <Link href={`/students/${r.studentId}`} className="block truncate text-sm font-medium hover:text-accent">{r.name}</Link>
+                        ) : (
+                          <span className="block truncate text-sm font-medium">{r.name}</span>
+                        )}
+                        <span className="text-[11px] text-muted">{r.levelName} · ур. {r.level}</span>
+                      </div>
+                    </div>
+                    <span className="shrink-0 text-sm font-semibold text-accent">{fmtNum(r.xp)} XP</span>
+                  </div>
+                ))}
+              </div>
+              <div className="hidden table-wrap md:block">
                 <table className="w-full min-w-[560px]">
                   <thead className="border-b border-line/10">
                     <tr>

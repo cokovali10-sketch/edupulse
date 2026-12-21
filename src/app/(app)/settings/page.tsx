@@ -26,7 +26,7 @@ import {
 import { api, errMsg, fmtNum } from "@/lib/client";
 import { useApi } from "@/lib/hooks";
 import { useMe } from "@/lib/me";
-import { useToast } from "@/components/providers";
+import { useI18n, useToast } from "@/components/providers";
 import {
   Badge,
   Button,
@@ -87,6 +87,7 @@ export default function SettingsPage() {
 }
 
 function SettingsInner() {
+  const { locale } = useI18n();
   const params = useSearchParams();
   const router = useRouter();
   const { role, can, loading: meLoading } = useMe();
@@ -122,8 +123,8 @@ function SettingsInner() {
   return (
     <div className="animate-fade-up">
       <PageHeader
-        eyebrow="Система"
-        title="Настройки центра"
+        eyebrow={locale === "kz" ? "Жүйе" : locale === "en" ? "System" : "Система"}
+        title={locale === "kz" ? "Орталық баптаулары" : locale === "en" ? "Center Settings" : "Настройки центра"}
         sub={canManage ? "Управление центром: реквизиты, геймификация и уровни, уведомления, Telegram, AI-помощник, филиалы и матрица прав ролей. Каждое изменение фиксируется в журнале аудита." : "Просмотр настроек центра. Изменять параметры могут администраторы с правом «Управление настройками центра»."}
         actions={<Button variant="secondary" icon={<RefreshCw className="h-4 w-4" />} onClick={() => { reload(); rbac.reload(); branches.reload(); }} disabled={loading}>Обновить</Button>}
       />
@@ -161,6 +162,7 @@ function SettingsInner() {
 
 function CenterTab({ data, canManage, onSaved }: { data: any; canManage: boolean; onSaved: () => void }) {
   const toast = useToast();
+  const { locale } = useI18n();
   const org = data.org;
   const [name, setName] = useState(org.name);
   const [timezone, setTimezone] = useState(org.timezone);
@@ -274,6 +276,7 @@ function CenterTab({ data, canManage, onSaved }: { data: any; canManage: boolean
 
 function GamificationTab({ data, canManage, onSaved }: { data: any; canManage: boolean; onSaved: () => void }) {
   const toast = useToast();
+  const { locale } = useI18n();
   const g = data.settings.gamification;
   const [form, setForm] = useState<any>({
     leaderboardEnabled: g.leaderboardEnabled,
@@ -296,7 +299,7 @@ function GamificationTab({ data, canManage, onSaved }: { data: any; canManage: b
       moduleXp: g.moduleXp,
       projectXp: g.projectXp,
     });
-  }, [g.leaderboardEnabled, g.publicLeaderboard, g.leaderboardSize, g.assignmentXp, g.assignmentXp?.PRESENT, g.attendanceXp?.PRESENT, g.attendanceXp?.LATE, g.attendanceXp?.ABSENT, g.attendanceXp?.EXCUSED, g.assignmentXp, g.moduleXp, g.projectXp]);
+  }, [g.leaderboardEnabled, g.publicLeaderboard, g.leaderboardSize, g.attendanceXp?.PRESENT, g.attendanceXp?.LATE, g.attendanceXp?.ABSENT, g.attendanceXp?.EXCUSED, g.assignmentXp, g.moduleXp, g.projectXp]);
 
   async function save() {
     setBusy(true);
@@ -393,6 +396,7 @@ function GamificationTab({ data, canManage, onSaved }: { data: any; canManage: b
 
 function LevelsCard({ data, canManage, onSaved }: { data: any; canManage: boolean; onSaved: () => void }) {
   const toast = useToast();
+  const { locale } = useI18n();
   const formula = data.settings.gamification.levelFormula ?? { base: 100, step: 50, growth: 1.25 };
   const [levels, setLevels] = useState<{ level: number; name: string; xpRequired: number }[]>([]);
   const [f, setF] = useState({ base: formula.base ?? 100, step: formula.step ?? 50, growth: formula.growth ?? 1.25 });
@@ -483,11 +487,8 @@ function LevelsCard({ data, canManage, onSaved }: { data: any; canManage: boolea
       <div className="mb-5 rounded-2xl border border-secondary/20 bg-secondary/[0.04] p-4">
         <p className="flex items-center gap-1.5 text-sm font-semibold"><Layers className="h-4 w-4 text-secondary" /> Пересчёт по формуле</p>
         <p className="mt-0.5 text-xs text-muted">Порог следующего уровня = предыдущий + шаг, шаг умножается на коэффициент роста. Названия уровней сохраняются.</p>
-        <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
-          <Field label="Базовый порог (не используется в формуле)">
-            <input className="input" type="number" min={0} value={f.base} disabled={!canManage} onChange={(e) => setF({ ...f, base: Number(e.target.value) })} />
-          </Field>
-          <Field label="Шаг">
+        <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+          <Field label="Шаг (XP)">
             <input className="input" type="number" min={1} value={f.step} disabled={!canManage} onChange={(e) => setF({ ...f, step: Number(e.target.value) })} />
           </Field>
           <Field label="Коэффициент роста (1–3)">
@@ -507,7 +508,7 @@ function LevelsCard({ data, canManage, onSaved }: { data: any; canManage: boolea
 
       <div className="space-y-2">
         {levels.map((l, i) => (
-          <div key={i} className="grid grid-cols-[44px_1fr_140px_40px] items-center gap-2.5">
+          <div key={i} className="grid grid-cols-[36px_1fr_110px_36px] items-center gap-2 sm:grid-cols-[44px_1fr_140px_40px] sm:gap-2.5">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/15 font-display text-sm font-bold text-accent">{i + 1}</span>
             <input className="input" value={l.name} disabled={!canManage} maxLength={60} onChange={(e) => update(i, { name: e.target.value })} placeholder={`Название уровня ${i + 1}`} aria-label={`Название уровня ${i + 1}`} />
             <div className="relative">
@@ -537,6 +538,7 @@ function LevelsCard({ data, canManage, onSaved }: { data: any; canManage: boolea
 
 function NotificationsTab({ data, canManage, onSaved }: { data: any; canManage: boolean; onSaved: () => void }) {
   const toast = useToast();
+  const { locale } = useI18n();
   const n = data.settings.notifications;
   const [form, setForm] = useState({ ...n });
   const [busy, setBusy] = useState(false);
@@ -599,6 +601,7 @@ function NotificationsTab({ data, canManage, onSaved }: { data: any; canManage: 
 
 function TelegramTab({ data, canManage, onSaved }: { data: any; canManage: boolean; onSaved: () => void }) {
   const toast = useToast();
+  const { locale } = useI18n();
   const t = data.settings.telegram;
   const [form, setForm] = useState({ ...t });
   const [busy, setBusy] = useState(false);
@@ -663,6 +666,7 @@ function TelegramTab({ data, canManage, onSaved }: { data: any; canManage: boole
 
 function AiTab({ data, canManage, onSaved }: { data: any; canManage: boolean; onSaved: () => void }) {
   const toast = useToast();
+  const { locale } = useI18n();
   const status = useApi<any>("/api/ai/status");
   const a = data.settings.ai;
   const [form, setForm] = useState({ enabled: a.enabled, note: a.note ?? "" });
@@ -742,6 +746,7 @@ const EMPTY_BRANCH = { id: 0, name: "", address: "", timezone: "", isActive: tru
 
 function BranchesTab({ branches }: { branches: any }) {
   const toast = useToast();
+  const { locale } = useI18n();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_BRANCH);
   const [busy, setBusy] = useState(false);
@@ -900,6 +905,7 @@ const ADMIN_LOCKED = ["users.manage", "settings.manage", "rbac.manage"];
 
 function RbacTab({ rbac, roleLabels, permissionsMeta, canEdit }: { rbac: any; roleLabels: Record<string, string>; permissionsMeta: { code: string; label: string; group: string }[]; canEdit: boolean }) {
   const toast = useToast();
+  const { locale } = useI18n();
   const [draft, setDraft] = useState<Record<string, string[]>>({});
   const [busyRole, setBusyRole] = useState<string | null>(null);
 

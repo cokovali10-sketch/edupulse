@@ -17,15 +17,17 @@ import {
   UserRound,
   Users,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { api, errMsg, fmtDateTime, ROLE_RU } from "@/lib/client";
 import { useApi } from "@/lib/hooks";
-import { useMe } from "@/lib/me";
+import { refreshMe, useMe } from "@/lib/me";
 import { useToast } from "@/components/providers";
 import { Avatar, Badge, Button, Card, ErrorState, Field, PageHeader, PageLoader, SectionTitle, StatCard } from "@/components/ui";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 export default function ProfilePage() {
+  const router = useRouter();
   const { me, role, loading: meLoading } = useMe();
   const toast = useToast();
   const { data, error, loading, reload } = useApi<any>(meLoading ? null : "/api/profile");
@@ -58,6 +60,8 @@ export default function ProfilePage() {
     setSavingProfile(true);
     try {
       await api.patch("/api/profile", { fullName: fullName.trim(), phone: phone.trim() || null });
+      await refreshMe();
+      router.refresh();
       toast.success("Профиль сохранён");
       reload();
     } catch (e) {

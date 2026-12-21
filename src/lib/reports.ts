@@ -26,14 +26,20 @@ export function resolveReportScope(user: SessionUser, orgId: number, url: URL): 
   if (to.getTime() - from.getTime() > 370 * 86400_000) throw badRequest("Период отчёта не может превышать 370 дней");
   const tz = get<{ timezone: string }>("SELECT timezone FROM organizations WHERE id = ?", orgId)?.timezone || "UTC";
   const groupId = Number(url.searchParams.get("groupId")) || null;
+  const teacherId = Number(url.searchParams.get("teacherId")) || null;
   let groupIds: number[];
   const staff = isAdmin(user) || user.role === "TEACHER";
   if (!staff) throw forbidden("Отчёты доступны только сотрудникам центра");
   if (isAdmin(user)) {
     if (groupId) {
-      const g = get<{ id: number; org_id: number }>("SELECT id, org_id FROM groups WHERE id = ?", groupId);
+      const g = get<{ id: number; org_id: number; teacher_id: number | null }>("SELECT id, org_id, teacher_id FROM groups WHERE id = ?", groupId);
       if (!g || g.org_id !== orgId) throw badRequest("Группа не найдена в этом центре");
-      groupIds = [g.id];
+      if (teacherId && g.teacher_id !== teacherId) groupIds = [];
+      else groupIds = [g.id];
+    } else if (teacherId) {
+      const t = get<{ id: number; org_id: number }>("SELECT id, org_id FROM teachers WHERE id = ?", teacherId);
+      if (!t || t.org_id !== orgId) throw badRequest("Преподаватель не найден в этом центре");
+      groupIds = all<{ id: number }>("SELECT id FROM groups WHERE org_id = ? AND teacher_id = ?", orgId, teacherId).map((g) => g.id);
     } else {
       groupIds = all<{ id: number }>("SELECT id FROM groups WHERE org_id = ?", orgId).map((g) => g.id);
     }

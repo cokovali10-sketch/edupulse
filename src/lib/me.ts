@@ -28,6 +28,11 @@ export function clearMeCache() {
   cache = null;
 }
 
+export async function refreshMe(): Promise<Me> {
+  cache = api.get<Me>("/api/auth/me");
+  return cache;
+}
+
 /** Loads the current session once and shares it across client components. */
 export function useMe() {
   const [me, setMe] = useState<Me | null>(null);

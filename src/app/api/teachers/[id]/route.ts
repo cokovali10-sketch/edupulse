@@ -53,6 +53,7 @@ export const GET = route<{ id: string }>({ permission: "teachers.view" }, async 
 
 const patchSchema = z.object({
   fullName: z.string().trim().min(2).max(120).optional(),
+  email: z.string().trim().toLowerCase().email().max(200).optional(),
   phone: z.string().trim().max(40).nullable().optional(),
   specialization: z.string().trim().max(200).nullable().optional(),
   bio: z.string().trim().max(1000).nullable().optional(),
@@ -64,7 +65,15 @@ export const PATCH = route<{ id: string }>({ permission: "teachers.manage" }, as
   const teacherId = Number(params.id);
   const t = assertTeacherAccess(user, teacherId);
   const body = validate(patchSchema, await readJson(req));
+  if (body.email) {
+    const clash = get<{ id: number }>("SELECT id FROM users WHERE email = ? AND id != ?", body.email, t.user_id);
+    if (clash) throw badRequest("Этот email уже используется другим пользователем");
+  }
+  if (body.branchId && !get("SELECT 1 AS x FROM branches WHERE id = ? AND org_id = ?", body.branchId, t.org_id)) {
+    throw badRequest("Филиал не найден в этом центре");
+  }
   if (body.fullName !== undefined) run("UPDATE users SET full_name = ? WHERE id = ?", body.fullName, t.user_id);
+  if (body.email !== undefined) run("UPDATE users SET email = ? WHERE id = ?", body.email, t.user_id);
   if (body.phone !== undefined) run("UPDATE users SET phone = ? WHERE id = ?", body.phone, t.user_id);
   if (body.isActive !== undefined) run("UPDATE users SET is_active = ? WHERE id = ?", body.isActive ? 1 : 0, t.user_id);
   if (body.branchId !== undefined) run("UPDATE users SET branch_id = ? WHERE id = ?", body.branchId, t.user_id);

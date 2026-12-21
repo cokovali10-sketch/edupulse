@@ -2,12 +2,14 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { BookOpen, GraduationCap, Layers, Plus, Users } from "lucide-react";
+import { BookOpen, Clock, GraduationCap, Layers, Plus, Search, Users } from "lucide-react";
 import { api, errMsg } from "@/lib/client";
 import { useApi } from "@/lib/hooks";
+import { useI18n } from "@/components/providers";
 import { useMe } from "@/lib/me";
+import { resolveCourseCover } from "@/lib/media";
 import { useToast } from "@/components/providers";
-import { Badge, Button, Card, EmptyState, ErrorState, Field, Modal, PageHeader, SectionTitle, TableSkeleton, cn } from "@/components/ui";
+import { Badge, Button, Card, EmptyState, ErrorState, Field, Modal, PageHeader, SafeImage, SectionTitle, Select, TableSkeleton, cn } from "@/components/ui";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -17,6 +19,8 @@ interface CourseRow {
   description: string | null;
   level: string;
   color: string;
+  cover_url?: string | null;
+  duration_hours?: number | null;
   is_published: number;
   modules: number;
   lessons: number;
@@ -34,12 +38,15 @@ const COLORS = ["#7867FF", "#36C8E8", "#35C98A", "#F5B942", "#A78BFA", "#F87171"
 
 export default function CoursesPage() {
   const { can } = useMe();
+  const { locale } = useI18n();
   const toast = useToast();
   const { data, error, loading, reload } = useApi<{ items: CourseRow[] }>("/api/courses");
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const [form, setForm] = useState({ title: "", description: "", level: "Beginner", color: "#7867FF", isPublished: true });
+  const [search, setSearch] = useState("");
+  const [levelFilter, setLevelFilter] = useState("");
+  const [form, setForm] = useState({ title: "", description: "", level: "Beginner", color: "#8B5CF6", coverUrl: "", durationHours: "", isPublished: true });
   const canManage = can("courses.manage");
 
   async function create() {
@@ -50,10 +57,18 @@ export default function CoursesPage() {
     }
     setSaving(true);
     try {
-      await api.post("/api/courses", { title: form.title, description: form.description || null, level: form.level, color: form.color, isPublished: form.isPublished });
+      await api.post("/api/courses", {
+        title: form.title,
+        description: form.description || null,
+        level: form.level,
+        color: form.color,
+        coverUrl: form.coverUrl || null,
+        durationHours: form.durationHours ? Number(form.durationHours) : null,
+        isPublished: form.isPublished,
+      });
       toast.success("Курс создан. Добавьте в него модули и уроки.");
       setOpen(false);
-      setForm({ title: "", description: "", level: "Beginner", color: "#7867FF", isPublished: true });
+      setForm({ title: "", description: "", level: "Beginner", color: "#8B5CF6", coverUrl: "", durationHours: "", isPublished: true });
       reload();
     } catch (e) {
       setFormError(errMsg(e));
@@ -62,49 +77,83 @@ export default function CoursesPage() {
     }
   }
 
+  const filtered = (data?.items ?? []).filter((c) => {
+    if (levelFilter && c.level !== levelFilter) return false;
+    if (search.trim()) {
+      const q = search.trim().toLowerCase();
+      return c.title.toLowerCase().includes(q) || (c.description || "").toLowerCase().includes(q);
+    }
+    return true;
+  });
+
   return (
     <div className="animate-fade-up">
       <PageHeader
-        eyebrow="Обучение"
-        title="Курсы"
+        eyebrow={locale === "kz" ? "Оқыту" : locale === "en" ? "Learning" : "Обучение"}
+        title={locale === "kz" ? "Курстар" : locale === "en" ? "Courses" : "Курсы"}
         sub="Учебные программы центра: модули, уроки, XP за прохождение и группы, которые учатся по курсу."
-        actions={canManage ? <Button icon={<Plus className="h-4 w-4" />} onClick={() => setOpen(true)}>Создать курс</Button> : undefined}
+        actions={canManage ? <Button icon={<Plus className="h-4 w-4" />} onClick={() => { setFormError(null); setOpen(true); }}>Создать курс</Button> : undefined}
       />
+
+      <Card className="mb-5" padded={false}>
+        <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+            <input
+              className="input pl-10"
+              placeholder="Поиск курса по названию или описанию…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+          <Select className="sm:w-52" value={levelFilter} onChange={(e) => setLevelFilter(e.target.value)}>
+            <option value="">Все уровни</option>
+            <option value="Beginner">Начальный</option>
+            <option value="Intermediate">Средний</option>
+            <option value="Advanced">Продвинутый</option>
+          </Select>
+        </div>
+      </Card>
 
       {loading && !data ? (
         <Card><TableSkeleton rows={4} /></Card>
       ) : error && !data ? (
         <ErrorState message={error} onRetry={reload} />
-      ) : !data || data.items.length === 0 ? (
+      ) : filtered.length === 0 ? (
         <Card>
-          <EmptyState icon={<BookOpen className="h-5 w-5" />} title="Курсов пока нет" text={canManage ? "Создайте первый курс, добавьте модули и уроки — ученики увидят его в разделе «Курсы»." : "Опубликованных курсов пока нет."} action={canManage ? <Button icon={<Plus className="h-4 w-4" />} onClick={() => setOpen(true)}>Создать курс</Button> : undefined} />
+          <EmptyState icon={<BookOpen className="h-5 w-5" />} title="Курсов не найдено" text={canManage ? "Измените фильтры или создайте новый курс." : "Опубликованных курсов пока нет."} action={canManage ? <Button icon={<Plus className="h-4 w-4" />} onClick={() => { setFormError(null); setOpen(true); }}>Создать курс</Button> : undefined} />
         </Card>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {data.items.map((c) => {
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          {filtered.map((c, idx) => {
             const lv = LEVELS[c.level] ?? { label: c.level, tone: "muted" as const };
+            const cover = resolveCourseCover(c.title, c.cover_url, idx);
             return (
-              <Link key={c.id} href={`/courses/${c.id}`} className={cn("card card-hover relative block overflow-hidden p-5 sm:p-6", !c.is_published && "opacity-70")}>
-                <div className="pointer-events-none absolute -right-10 -top-16 h-40 w-40 rounded-full opacity-25 blur-3xl" style={{ background: c.color }} />
-                <div className="relative">
-                  <div className="flex items-start justify-between gap-3">
-                    <span className="flex h-11 w-11 items-center justify-center rounded-2xl text-white" style={{ background: c.color }}>
-                      <BookOpen className="h-5 w-5" />
-                    </span>
-                    <div className="flex flex-wrap justify-end gap-1.5">
-                      {!c.is_published && <Badge tone="muted">Черновик</Badge>}
-                      <Badge tone={lv.tone}>{lv.label}</Badge>
-                    </div>
+              <Link key={c.id} href={`/courses/${c.id}`} className={cn("card card-hover group flex flex-col overflow-hidden", !c.is_published && "opacity-75")}>
+                <div className="relative aspect-[16/9] w-full overflow-hidden">
+                  <SafeImage src={cover.url} alt={cover.alt} fallbackColor={c.color} className="h-full w-full transition-transform duration-500 group-hover:scale-105" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-surface via-surface/30 to-transparent" />
+                  <div className="absolute right-3 top-3 flex flex-wrap gap-1.5">
+                    {!c.is_published && <Badge tone="muted">Черновик</Badge>}
+                    <Badge tone={lv.tone}>{lv.label}</Badge>
                   </div>
-                  <h2 className="mt-4 font-display text-lg font-semibold">{c.title}</h2>
+                  <span className="absolute bottom-3 left-4 flex h-10 w-10 items-center justify-center rounded-xl text-white shadow-lg" style={{ background: c.color }}>
+                    <BookOpen className="h-5 w-5" />
+                  </span>
+                </div>
+                <div className="flex flex-1 flex-col p-5 pt-3">
+                  <h2 className="font-display text-lg font-semibold group-hover:text-accent transition-colors">{c.title}</h2>
                   <p className="mt-1.5 line-clamp-2 min-h-[2.5rem] text-sm leading-relaxed text-muted">{c.description || "Описание курса пока не заполнено."}</p>
-                  <div className="mt-4 grid grid-cols-3 gap-2 rounded-2xl border border-line/10 bg-ink/[0.025] p-3 text-center">
+                  <div className="mt-4 grid grid-cols-3 gap-2 rounded-2xl border border-border/70 bg-bg-alt/60 p-3 text-center">
                     <div><p className="font-display text-lg font-bold">{c.modules}</p><p className="text-[11px] text-muted">модулей</p></div>
                     <div><p className="font-display text-lg font-bold">{c.lessons}</p><p className="text-[11px] text-muted">уроков</p></div>
                     <div><p className="font-display text-lg font-bold">{c.students}</p><p className="text-[11px] text-muted">учеников</p></div>
                   </div>
-                  <p className="mt-3 flex items-center gap-1.5 text-xs text-muted">
-                    <Users className="h-3.5 w-3.5" /> {c.groups} групп · <Layers className="h-3.5 w-3.5" /> {c.modules ? "программа готова" : "программа не заполнена"}
+                  <p className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted">
+                    <span className="inline-flex items-center gap-1"><Users className="h-3.5 w-3.5" /> {c.groups} групп</span>
+                    <span>·</span>
+                    <span className="inline-flex items-center gap-1"><Layers className="h-3.5 w-3.5" /> {c.modules ? "программа готова" : "без модулей"}</span>
+                    {c.duration_hours ? <span className="inline-flex items-center gap-1">· <Clock className="h-3.5 w-3.5" /> {c.duration_hours} ч</span> : null}
                   </p>
                 </div>
               </Link>
@@ -131,6 +180,14 @@ export default function CoursesPage() {
                   <button key={c} type="button" onClick={() => setForm({ ...form, color: c })} className={cn("h-9 w-9 rounded-xl transition-all", form.color === c ? "ring-2 ring-white ring-offset-2 ring-offset-[rgb(var(--c-bg))]" : "opacity-70 hover:opacity-100")} style={{ background: c }} aria-label={`Цвет ${c}`} />
                 ))}
               </div>
+            </Field>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Обложка (URL, необязательно)">
+              <input className="input" value={form.coverUrl} onChange={(e) => setForm({ ...form, coverUrl: e.target.value })} placeholder="https://..." />
+            </Field>
+            <Field label="Длительность (часов)">
+              <input className="input" type="number" min={1} max={2000} value={form.durationHours} onChange={(e) => setForm({ ...form, durationHours: e.target.value })} placeholder="36" />
             </Field>
           </div>
           <label className="flex items-center gap-2.5 text-sm">

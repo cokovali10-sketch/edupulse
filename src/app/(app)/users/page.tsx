@@ -24,6 +24,7 @@ import {
   Badge,
   Button,
   Card,
+  ConfirmDialog,
   EmptyState,
   ErrorState,
   Field,
@@ -74,6 +75,7 @@ function UsersInner() {
   }
 
   if (meLoading) return <PageLoader label="Загружаем пользователей…" />;
+  if (!can("users.manage")) return <ErrorState message="У вас нет прав для управления пользователями" />;
 
   const tabs: { value: Tab; label: string }[] = [
     { value: "users", label: "Пользователи" },
@@ -129,6 +131,7 @@ function UsersTab({ isSuper }: { isSuper: boolean }) {
   const [modal, setModal] = useState<"none" | "create" | "edit">("none");
   const [form, setForm] = useState(EMPTY_USER);
   const [busy, setBusy] = useState(false);
+  const [confirmDeactivate, setConfirmDeactivate] = useState<any | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
   const branches = useApi<{ items: any[] }>("/api/branches");
@@ -154,7 +157,8 @@ function UsersTab({ isSuper }: { isSuper: boolean }) {
       email: u.email,
       role: u.role,
       phone: u.phone ?? "",
-      branchId: u.branch ? String((branches.data?.items ?? []).find((b: any) => b.name === u.branch)?.id ?? "") : "",
+      branchId: u.branch_id ? String(u.branch_id) : "",
+      specialization: u.specialization ?? "",
       isActive: Boolean(u.is_active),
     });
     setFormError(null);
@@ -216,22 +220,33 @@ function UsersTab({ isSuper }: { isSuper: boolean }) {
 
   async function toggleActive(u: any) {
     if (u.is_active) {
-      if (!confirm(`Деактивировать пользователя «${u.full_name}»? Он не сможет войти в систему. История, XP и аудит сохранятся.`)) return;
-      try {
-        await api.del(`/api/users/${u.id}`);
-        toast.success("Пользователь деактивирован");
-        reload();
-      } catch (e) {
-        toast.error(errMsg(e));
-      }
+      setConfirmDeactivate(u);
     } else {
+      setBusy(true);
       try {
         await api.patch(`/api/users/${u.id}`, { isActive: true });
         toast.success("Пользователь снова активен");
         reload();
       } catch (e) {
         toast.error(errMsg(e));
+      } finally {
+        setBusy(false);
       }
+    }
+  }
+
+  async function doDeactivate() {
+    if (!confirmDeactivate) return;
+    setBusy(true);
+    try {
+      await api.del(`/api/users/${confirmDeactivate.id}`);
+      toast.success("Пользователь деактивирован");
+      setConfirmDeactivate(null);
+      reload();
+    } catch (e) {
+      toast.error(errMsg(e));
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -402,6 +417,20 @@ function UsersTab({ isSuper }: { isSuper: boolean }) {
           {formError && <div className="rounded-xl border border-danger/25 bg-danger/10 px-3.5 py-2.5 text-sm text-danger sm:col-span-2" role="alert">{formError}</div>}
         </div>
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(confirmDeactivate)}
+        onClose={() => setConfirmDeactivate(null)}
+        onConfirm={doDeactivate}
+        loading={busy}
+        title="Деактивировать пользователя?"
+        confirmLabel="Деактивировать"
+        message={
+          confirmDeactivate
+            ? `Пользователь «${confirmDeactivate.full_name}» потеряет доступ к входу в систему. История, XP и аудит сохранятся.`
+            : ""
+        }
+      />
     </>
   );
 }
@@ -570,6 +599,7 @@ function OrgsTab() {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_ORG);
   const [busy, setBusy] = useState(false);
+  const [confirmDeactivate, setConfirmDeactivate] = useState<any | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [editOrg, setEditOrg] = useState<any | null>(null);
   const [editForm, setEditForm] = useState({ name: "", timezone: "Europe/Moscow" });

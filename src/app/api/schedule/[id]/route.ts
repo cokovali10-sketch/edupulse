@@ -33,6 +33,7 @@ const patchSchema = z.object({
   startsAt: isoDate.optional(),
   endsAt: isoDate.optional(),
   room: z.string().trim().max(60).nullable().optional(),
+  title: z.string().trim().min(2).max(160).optional(),
 });
 
 export const PATCH = route<{ id: string }>({ permission: "schedule.manage" }, async (req, { user, params, orgId, ip }) => {
@@ -72,13 +73,14 @@ export const PATCH = route<{ id: string }>({ permission: "schedule.manage" }, as
   if (end.getTime() - start.getTime() > 8 * 3600_000) throw badRequest("Занятие не может длиться дольше 8 часов");
   if (session?.status === "COMPLETED") throw badRequest("Нельзя перенести уже проведённое занятие");
   const room = body.room !== undefined ? body.room?.trim() || null : sc.room;
+  const title = body.title?.trim() || sc.title;
   const conflicts = findConflicts({ orgId, groupId: sc.group_id, teacherId: sc.teacher_id, branchId: sc.branch_id, room, startsAt: start.toISOString(), endsAt: end.toISOString(), excludeId: id });
   if (conflicts.length) throw conflict(`Конфликт расписания: ${conflicts[0].message}`, conflicts);
-  run("UPDATE schedules SET starts_at = ?, ends_at = ?, room = ?, updated_at = ? WHERE id = ?", start.toISOString(), end.toISOString(), room, now, id);
+  run("UPDATE schedules SET starts_at = ?, ends_at = ?, room = ?, title = ?, updated_at = ? WHERE id = ?", start.toISOString(), end.toISOString(), room, title, now, id);
   if (session) run("UPDATE sessions SET starts_at = ?, ends_at = ? WHERE id = ?", start.toISOString(), end.toISOString(), session.id);
   notifyScheduleChange({ id, groupId: sc.group_id, groupName: sc.group_name, startsAt: start.toISOString() }, orgId, "rescheduled");
-  audit({ orgId, actorId: user.id, actorName: user.name, action: "schedule.reschedule", entityType: "schedule", entityId: id, meta: { from: sc.starts_at, to: start.toISOString(), room }, ip });
-  return { status: "PLANNED", startsAt: start.toISOString(), endsAt: end.toISOString() };
+  audit({ orgId, actorId: user.id, actorName: user.name, action: "schedule.reschedule", entityType: "schedule", entityId: id, meta: { from: sc.starts_at, to: start.toISOString(), room, title }, ip });
+  return { status: "PLANNED", startsAt: start.toISOString(), endsAt: end.toISOString(), title };
 });
 
 export const DELETE = route<{ id: string }>({ permission: "schedule.manage" }, async (_req, { user, params, orgId, ip }) => {

@@ -7,8 +7,9 @@ import { ArrowLeft, BookOpen, CheckCircle2, ChevronDown, Clock, FileText, Gradua
 import { api, errMsg } from "@/lib/client";
 import { useApi } from "@/lib/hooks";
 import { useMe } from "@/lib/me";
+import { resolveCourseCover } from "@/lib/media";
 import { useToast } from "@/components/providers";
-import { Badge, Button, Card, EmptyState, ErrorState, Field, Modal, PageHeader, PageLoader, SectionTitle, cn } from "@/components/ui";
+import { Badge, Button, Card, ConfirmDialog, EmptyState, ErrorState, Field, Modal, PageHeader, PageLoader, ProgressBar, SafeImage, SectionTitle, cn } from "@/components/ui";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -35,6 +36,7 @@ export default function CourseDetailPage() {
   const [lessonForm, setLessonForm] = useState({ title: "", content: "", durationMin: 45 });
   const [completeFor, setCompleteFor] = useState<any | null>(null);
   const [completeStudent, setCompleteStudent] = useState("");
+  const [confirmDel, setConfirmDel] = useState<{ kind: "course" | "module" | "lesson"; id: number; label: string } | null>(null);
 
   if (loading && !data) return <PageLoader label="Загружаем курс…" />;
   if (error && !data) return <ErrorState message={error} onRetry={reload} />;
@@ -57,15 +59,33 @@ export default function CourseDetailPage() {
     }
   }
 
-  async function deleteCourse() {
-    if (!confirm(`Удалить курс «${data.title}»? Это действие необратимо.`)) return;
+  async function runDelete() {
+    if (!confirmDel) return;
+    setBusy(true);
     try {
-      await api.del(`/api/courses/${id}`);
-      toast.success("Курс удалён");
-      router.replace("/courses");
+      if (confirmDel.kind === "course") {
+        await api.del(`/api/courses/${id}`);
+        toast.success("Курс удалён");
+        router.replace("/courses");
+      } else if (confirmDel.kind === "module") {
+        await api.del(`/api/modules/${confirmDel.id}`);
+        toast.success("Модуль удалён");
+        reload();
+      } else {
+        await api.del(`/api/lessons/${confirmDel.id}`);
+        toast.success("Урок удалён");
+        reload();
+      }
+      setConfirmDel(null);
     } catch (e) {
       toast.error(errMsg(e));
+    } finally {
+      setBusy(false);
     }
+  }
+
+  function deleteCourse() {
+    setConfirmDel({ kind: "course", id, label: `Удалить курс «${data.title}»? Это действие необратимо.` });
   }
 
   async function addModule() {
@@ -84,15 +104,8 @@ export default function CourseDetailPage() {
     }
   }
 
-  async function deleteModule(m: any) {
-    if (!confirm(`Удалить модуль «${m.title}» вместе с уроками?`)) return;
-    try {
-      await api.del(`/api/modules/${m.id}`);
-      toast.success("Модуль удалён");
-      reload();
-    } catch (e) {
-      toast.error(errMsg(e));
-    }
+  function deleteModule(m: any) {
+    setConfirmDel({ kind: "module", id: m.id, label: `Удалить модуль «${m.title}» вместе с уроками?` });
   }
 
   async function addLesson() {
@@ -111,15 +124,8 @@ export default function CourseDetailPage() {
     }
   }
 
-  async function deleteLesson(l: any) {
-    if (!confirm(`Удалить урок «${l.title}»?`)) return;
-    try {
-      await api.del(`/api/lessons/${l.id}`);
-      toast.success("Урок удалён");
-      reload();
-    } catch (e) {
-      toast.error(errMsg(e));
-    }
+  function deleteLesson(l: any) {
+    setConfirmDel({ kind: "lesson", id: l.id, label: `Удалить урок «${l.title}»?` });
   }
 
   async function completeModule() {
@@ -130,6 +136,7 @@ export default function CourseDetailPage() {
       toast.success(res.xpAwarded ? `Модуль завершён, начислено +${res.xpAwarded} XP` : "Модуль отмечен завершённым");
       setCompleteFor(null);
       setCompleteStudent("");
+      reload();
     } catch (e) {
       toast.error(errMsg(e));
     } finally {
@@ -137,16 +144,23 @@ export default function CourseDetailPage() {
     }
   }
 
+  const completedSet = new Set<number>(data.completedModuleIds ?? []);
+  const cover = resolveCourseCover(data.title, data.cover_url, 0);
+  const studentPct = data.modules.length ? Math.round((completedSet.size / data.modules.length) * 100) : 0;
+
   return (
     <div className="animate-fade-up">
       <Link href="/courses" className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted transition-colors hover:text-ink">
         <ArrowLeft className="h-4 w-4" /> Все курсы
       </Link>
 
-      <Card className="relative mb-5 overflow-hidden">
-        <div className="pointer-events-none absolute -right-24 -top-28 h-72 w-72 rounded-full opacity-30 blur-3xl" style={{ background: data.color }} />
-        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-start">
-          <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl text-white" style={{ background: data.color }}>
+      <Card padded={false} className="relative mb-5 overflow-hidden">
+        <div className="relative h-36 w-full overflow-hidden sm:h-44">
+          <SafeImage src={cover.url} alt={cover.alt} fallbackColor={data.color} className="h-full w-full" priority />
+          <div className="absolute inset-0 bg-gradient-to-t from-surface via-surface/55 to-transparent" />
+        </div>
+        <div className="relative -mt-10 flex flex-col gap-4 p-5 sm:flex-row sm:items-start sm:p-6">
+          <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl text-white shadow-lg ring-4 ring-surface" style={{ background: data.color }}>
             <BookOpen className="h-7 w-7" />
           </span>
           <div className="min-w-0 flex-1">
@@ -154,8 +168,18 @@ export default function CourseDetailPage() {
               <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">{data.title}</h1>
               <Badge tone="accent">{LEVELS[data.level] ?? data.level}</Badge>
               {data.is_published ? <Badge tone="success">Опубликован</Badge> : <Badge tone="muted">Черновик</Badge>}
+              {data.duration_hours ? <Badge tone="primary">{data.duration_hours} ч</Badge> : null}
             </div>
             <p className="mt-2 max-w-3xl whitespace-pre-line text-sm leading-relaxed text-muted">{data.description || "Описание курса пока не заполнено."}</p>
+            {role === "STUDENT" && data.modules.length > 0 && (
+              <div className="mt-4 max-w-md space-y-1.5">
+                <div className="flex justify-between text-xs text-muted">
+                  <span>Ваш прогресс по курсу</span>
+                  <span className="font-semibold text-ink">{completedSet.size}/{data.modules.length} ({studentPct}%)</span>
+                </div>
+                <ProgressBar value={studentPct} tone="success" />
+              </div>
+            )}
             <div className="mt-4 flex flex-wrap gap-2 text-xs text-muted">
               <span className="rounded-lg bg-ink/[0.04] px-2.5 py-1.5">{data.modules.length} модулей</span>
               <span className="rounded-lg bg-ink/[0.04] px-2.5 py-1.5">{totalLessons} уроков</span>
@@ -208,7 +232,7 @@ export default function CourseDetailPage() {
                           {m.lessons.length} уроков · +{m.xp_reward} XP {m.description ? `· ${m.description}` : ""}
                         </span>
                       </span>
-                      <Badge tone="primary">+{m.xp_reward} XP</Badge>
+                      <Badge tone={completedSet.has(m.id) ? "success" : "primary"}>{completedSet.has(m.id) ? "Пройден" : `+${m.xp_reward} XP`}</Badge>
                       <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted transition-transform", open && "rotate-180")} />
                     </button>
                     {open && (
@@ -345,6 +369,16 @@ export default function CourseDetailPage() {
         </Field>
         <p className="mt-3 text-xs text-muted">Ученик получит +{completeFor?.xp_reward ?? 0} XP, после чего будут пересчитаны достижения.</p>
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(confirmDel)}
+        onClose={() => !busy && setConfirmDel(null)}
+        onConfirm={runDelete}
+        loading={busy}
+        title="Подтвердите удаление"
+        confirmLabel="Удалить"
+        message={confirmDel?.label ?? ""}
+      />
     </div>
   );
 }

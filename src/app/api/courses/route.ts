@@ -9,13 +9,15 @@ const createSchema = z.object({
   description: z.string().trim().max(3000).optional().nullable(),
   level: z.enum(["Beginner", "Intermediate", "Advanced"]).optional(),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  coverUrl: z.string().trim().max(500).optional().nullable(),
+  durationHours: z.coerce.number().int().min(1).max(2000).optional().nullable(),
   isPublished: z.boolean().optional(),
 });
 
 export const GET = route({ permission: "courses.view" }, async (_req, { user, orgId }) => {
   const staff = isAdmin(user);
-  const rows = all<{ id: number; title: string; description: string | null; level: string; color: string; is_published: number; modules: number; lessons: number; groups: number; students: number }>(
-    `SELECT c.id, c.title, c.description, c.level, c.color, c.is_published,
+  const rows = all<{ id: number; title: string; description: string | null; level: string; color: string; cover_url: string | null; duration_hours: number | null; is_published: number; modules: number; lessons: number; groups: number; students: number }>(
+    `SELECT c.id, c.title, c.description, c.level, c.color, c.cover_url, c.duration_hours, c.is_published,
             (SELECT COUNT(*) FROM course_modules m WHERE m.course_id = c.id) AS modules,
             (SELECT COUNT(*) FROM lessons l JOIN course_modules m ON m.id = l.module_id WHERE m.course_id = c.id) AS lessons,
             (SELECT COUNT(*) FROM groups g WHERE g.course_id = c.id AND g.is_active = 1) AS groups,
@@ -30,12 +32,14 @@ export const POST = route({ permission: "courses.manage" }, async (req, { user, 
   const body = validate(createSchema, await readJson(req));
   if (!orgId) throw badRequest("Не выбран центр");
   const id = insert(
-    "INSERT INTO courses (org_id, title, description, level, color, is_published) VALUES (?, ?, ?, ?, ?, ?)",
+    "INSERT INTO courses (org_id, title, description, level, color, cover_url, duration_hours, is_published) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
     orgId,
     body.title,
     body.description ?? null,
     body.level ?? "Beginner",
-    body.color ?? "#7867FF",
+    body.color ?? "#8B5CF6",
+    body.coverUrl || null,
+    body.durationHours ?? null,
     body.isPublished === false ? 0 : 1,
   );
   audit({ orgId, actorId: user.id, actorName: user.name, action: "course.create", entityType: "course", entityId: id, meta: { title: body.title }, ip });

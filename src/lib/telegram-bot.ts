@@ -97,10 +97,11 @@ function menuFor(role: Role): string[][] {
 }
 
 const HELP_TEXT =
-  "Команды:\n/start — меню\n/menu — показать меню\n/unlink — отвязать Telegram\n\nМожно просто написать вопрос, например: «Какое у меня расписание?» или «Сколько у меня XP?» — ответит AI-помощник на основе данных платформы.";
+  "Команды:\n/start — меню\n/menu — показать меню\n/link КОД — привязать аккаунт\n/status — статус привязки\n/unlink — отвязать Telegram\n\nМожно просто написать вопрос, например: «Какое у меня расписание?» или «Сколько у меня XP?» — ответит AI-помощник на основе данных платформы.";
 
-async function roleAnswer(user: SessionUser, text: string): Promise<string> {
-  const t = text.trim();
+export async function roleAnswer(user: SessionUser, text: string): Promise<string> {
+  const raw = text.trim();
+  const t = raw.toLowerCase().replace(/ё/g, "е");
   const tz = tzOf(user.orgId ?? 0);
   const tool = async (name: string, args: Record<string, unknown> = {}) => {
     const r = await executeTool(user, name, args);
@@ -206,7 +207,7 @@ async function roleAnswer(user: SessionUser, text: string): Promise<string> {
 
   // Fallback: full AI assistant (grounded or LLM, same permission-checked tools).
   try {
-    const res = await runAssistant(user, { message: t });
+    const res = await runAssistant(user, { message: raw });
     return res.reply;
   } catch (e) {
     return `Не удалось обработать запрос: ${e instanceof Error ? e.message : "ошибка"}`;
@@ -236,7 +237,25 @@ async function handleMessage(chatId: string, text: string, username?: string | n
     return send("👋 Здравствуйте! Это бот EduPulse.\n\nЧтобы привязать аккаунт:\n1. Войдите на сайт платформы.\n2. Откройте раздел «Telegram».\n3. Нажмите «Создать код» и отправьте сюда код (или перейдите по ссылке).\n\nКод действует 15 минут.");
   }
 
-  if (trimmed === "/unlink") {
+  if (/^\/link(\s+|$)/i.test(trimmed)) {
+    const payload = trimmed.split(/\s+/)[1] || "";
+    if (!payload) return send("Укажите код привязки: /link ВАШ_КОД");
+    const res = consumeLinkCode(payload, chatId, username);
+    if (!res.ok) return send(`❌ ${res.message}`);
+    const u = res.userId ? botSessionUser(res.userId) : null;
+    if (!u) return send("Аккаунт недоступен.");
+    return send(`✅ ${res.message}\nВаша роль: ${ROLE_LABELS[u.role]}.\n\n${HELP_TEXT}`, true, u.role);
+  }
+
+  if (trimmed === "/status") {
+    const uid = linkedUserId(chatId);
+    if (!uid) return send("🔒 Telegram пока не привязан к аккаунту EduPulse.");
+    const u = botSessionUser(uid);
+    if (!u) return send("Аккаунт деактивирован.");
+    return send(`✅ Привязан аккаунт: ${u.name}\nРоль: ${ROLE_LABELS[u.role]}\nEmail: ${u.email}`, true, u.role);
+  }
+
+  if (trimmed === "/unlink" || trimmed.toLowerCase() === "отвязать") {
     const uid = linkedUserId(chatId);
     if (!uid) return send("Telegram ещё не привязан.");
     run("UPDATE telegram_accounts SET is_active = 0 WHERE chat_id = ?", chatId);

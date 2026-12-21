@@ -11,7 +11,9 @@ const createSchema = z.object({
   title: z.string().trim().min(2).max(200),
   description: z.string().trim().max(5000).optional().nullable(),
   dueAt: isoDate.optional().nullable(),
+  resourceUrl: z.string().trim().max(500).optional().nullable(),
   xpReward: z.coerce.number().int().min(0).max(500).optional(),
+  isPublished: z.boolean().optional(),
 });
 
 export const GET = route({ permission: "assignments.view" }, async (req, { user, orgId }) => {
@@ -38,6 +40,7 @@ export const GET = route({ permission: "assignments.view" }, async (req, { user,
       student_name: string;
       title: string;
       description: string | null;
+      resource_url: string | null;
       due_at: string | null;
       xp_reward: number;
       group_name: string;
@@ -51,7 +54,7 @@ export const GET = route({ permission: "assignments.view" }, async (req, { user,
       link_url: string | null;
       content: string | null;
     }>(
-      `SELECT a.id, st.id AS student_id, su.full_name AS student_name, a.title, a.description, a.due_at, a.xp_reward,
+      `SELECT a.id, st.id AS student_id, su.full_name AS student_name, a.title, a.description, a.resource_url, a.due_at, a.xp_reward,
               g.name AS group_name, g.id AS group_id, c.color AS course_color,
               sub.id AS submission_id, sub.status AS submission_status, sub.score, sub.feedback, sub.submitted_at, sub.link_url, sub.content
        FROM assignments a JOIN groups g ON g.id = a.group_id LEFT JOIN courses c ON c.id = g.course_id
@@ -77,6 +80,7 @@ export const GET = route({ permission: "assignments.view" }, async (req, { user,
     id: number;
     title: string;
     description: string | null;
+    resource_url: string | null;
     due_at: string | null;
     xp_reward: number;
     is_published: number;
@@ -88,7 +92,7 @@ export const GET = route({ permission: "assignments.view" }, async (req, { user,
     submitted: number;
     reviewed: number;
   }>(
-    `SELECT a.id, a.title, a.description, a.due_at, a.xp_reward, a.is_published, a.created_at, g.id AS group_id, g.name AS group_name, c.color AS course_color,
+    `SELECT a.id, a.title, a.description, a.resource_url, a.due_at, a.xp_reward, a.is_published, a.created_at, g.id AS group_id, g.name AS group_name, c.color AS course_color,
             (SELECT COUNT(*) FROM group_members gm WHERE gm.group_id = a.group_id) AS members,
             (SELECT COUNT(*) FROM assignment_submissions s WHERE s.assignment_id = a.id) AS submitted,
             (SELECT COUNT(*) FROM assignment_submissions s WHERE s.assignment_id = a.id AND s.status = 'REVIEWED') AS reviewed
@@ -103,30 +107,36 @@ export const POST = route({ permission: "assignments.manage" }, async (req, { us
   const body = validate(createSchema, await readJson(req));
   const g = assertGroupAccess(user, body.groupId);
   if (body.dueAt && Number.isNaN(Date.parse(body.dueAt))) throw badRequest("Некорректный дедлайн");
+  const isPublished = body.isPublished !== false;
   const id = insert(
-    "INSERT INTO assignments (org_id, group_id, course_id, title, description, due_at, xp_reward, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+    "INSERT INTO assignments (org_id, group_id, course_id, title, description, resource_url, due_at, xp_reward, created_by, is_published) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     orgId,
     g.id,
     g.course_id,
     body.title,
     body.description ?? null,
+    body.resourceUrl || null,
     body.dueAt ? new Date(body.dueAt).toISOString() : null,
     body.xpReward ?? 20,
     user.id,
+    isPublished ? 1 : 0,
   );
-  const members = all<{ user_id: number }>(
-    "SELECT s.user_id FROM group_members gm JOIN students s ON s.id = gm.student_id WHERE gm.group_id = ?",
-    g.id,
-  );
-  for (const m of members) {
-    notifyUser({
-      orgId,
-      userId: m.user_id,
-      type: "ASSIGNMENT_NEW",
-      title: `Новое задание: ${body.title}`,
-      body: `Группа «${g.name}». ${body.dueAt ? `Срок сдачи: ${new Date(body.dueAt).toLocaleString("ru-RU", { timeZone: "UTC", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })} (UTC).` : "Без срока сдачи."} Награда: ${body.xpReward ?? 20} XP.`,
-      dedupeKey: `assignment:${id}:${m.user_id}`,
-    });
+  if (isPublished) {
+    const tz = get<{ timezone: string }>("SELECT timezone FROM organizations WHERE id = ?", orgId)?.timezone || "UTC";
+    const members = all<{ user_id: number }>(
+      "SELECT s.user_id FROM group_members gm JOIN students s ON s.id = gm.student_id WHERE gm.group_id = ?",
+      g.id,
+    );
+    for (const m of members) {
+      notifyUser({
+        orgId,
+        userId: m.user_id,
+        type: "ASSIGNMENT_NEW",
+        title: `Новое задание: ${body.title}`,
+        body: `Группа «${g.name}». ${body.dueAt ? `Срок сдачи: ${new Date(body.dueAt).toLocaleString("ru-RU", { timeZone: tz, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })} (${tz}).` : "Без срока сдачи."} Награда: ${body.xpReward ?? 20} XP.`,
+        dedupeKey: `assignment:${id}:${m.user_id}`,
+      });
+    }
   }
   audit({ orgId, actorId: user.id, actorName: user.name, action: "assignment.create", entityType: "assignment", entityId: id, meta: { groupId: g.id, title: body.title }, ip });
   return { id };

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { route, readJson, validate, notFound, forbidden } from "@/lib/api";
 import { get, run } from "@/lib/db";
 import { studentOf } from "@/lib/access";
+import { evaluateAchievements } from "@/lib/gamification";
 import { syncProjectXp } from "@/lib/portfolio";
 import { audit } from "@/lib/audit";
 
@@ -32,6 +33,7 @@ function ownedProject(userId: number, role: string, projectId: number) {
   const pr = get<{
     id: number;
     portfolio_id: number;
+    student_id: number;
     title: string;
     description: string | null;
     category: string | null;
@@ -44,7 +46,7 @@ function ownedProject(userId: number, role: string, projectId: number) {
     is_visible: number;
     org_id: number;
   }>(
-    `SELECT pp.*, st.org_id FROM portfolio_projects pp JOIN portfolios p ON p.id = pp.portfolio_id JOIN students st ON st.id = p.student_id
+    `SELECT pp.*, st.org_id, st.id AS student_id FROM portfolio_projects pp JOIN portfolios p ON p.id = pp.portfolio_id JOIN students st ON st.id = p.student_id
      WHERE pp.id = ? AND p.student_id = ?`,
     projectId,
     s.id,
@@ -86,8 +88,9 @@ export const PATCH = route<{ id: string }>({ permission: "portfolio.manageOwn" }
     actorId: user.id,
     actorName: user.name,
   });
+  const newAchievements = evaluateAchievements(pr.student_id, pr.org_id);
   audit({ orgId: pr.org_id, actorId: user.id, actorName: user.name, action: "portfolio.project.update", entityType: "portfolio_project", entityId: pr.id, meta: { fields: Object.keys(b), ...xp }, ip });
-  return { updated: true, ...xp };
+  return { updated: true, ...xp, newAchievements };
 });
 
 export const DELETE = route<{ id: string }>({ permission: "portfolio.manageOwn" }, async (_req, { user, params, ip }) => {

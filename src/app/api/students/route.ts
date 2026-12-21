@@ -26,6 +26,10 @@ export const GET = route({ permission: "students.view" }, async (req, { user, or
   const q = (url.searchParams.get("query") || "").trim().toLowerCase();
   const includeArchived = url.searchParams.get("archived") === "1";
   const groupFilter = Number(url.searchParams.get("groupId")) || null;
+  const gradeFilter = (url.searchParams.get("grade") || "").trim();
+  const branchFilter = Number(url.searchParams.get("branchId")) || null;
+  const sort = url.searchParams.get("sort") || "name";
+  const dir = url.searchParams.get("dir") === "desc" ? "DESC" : "ASC";
 
   const ids = accessibleStudentIds(user);
   if (ids.length === 0) return { items: [], total: 0, page, size };
@@ -41,6 +45,22 @@ export const GET = route({ permission: "students.view" }, async (req, { user, or
     where.push("s.id IN (SELECT student_id FROM group_members WHERE group_id = ?)");
     params.push(groupFilter);
   }
+  if (gradeFilter) {
+    where.push("s.grade = ?");
+    params.push(gradeFilter);
+  }
+  if (branchFilter) {
+    where.push("u.branch_id = ?");
+    params.push(branchFilter);
+  }
+  const orderSql =
+    sort === "xp"
+      ? `xp ${dir}, u.full_name COLLATE NOCASE ASC`
+      : sort === "created"
+        ? `s.created_at ${dir}`
+        : sort === "grade"
+          ? `s.grade ${dir}, u.full_name COLLATE NOCASE ASC`
+          : `u.full_name COLLATE NOCASE ${dir}`;
   const whereSql = where.join(" AND ");
   const total = get<{ c: number }>(`SELECT COUNT(*) AS c FROM students s JOIN users u ON u.id = s.user_id WHERE ${whereSql}`, ...params)?.c ?? 0;
   const rows = all<{
@@ -54,14 +74,16 @@ export const GET = route({ permission: "students.view" }, async (req, { user, or
     grade: string | null;
     birth_date: string | null;
     created_at: string;
+    branch: string | null;
     xp: number;
     groups: string | null;
   }>(
     `SELECT s.id, s.user_id, u.full_name, u.email, u.phone, u.avatar_color, u.is_active, s.grade, s.birth_date, s.created_at,
+            b.name AS branch,
             COALESCE((SELECT SUM(x.amount) FROM xp_transactions x WHERE x.user_id = u.id AND x.revoked_at IS NULL AND x.compensates_id IS NULL), 0) AS xp,
             (SELECT GROUP_CONCAT(g.name, ', ') FROM group_members gm JOIN groups g ON g.id = gm.group_id WHERE gm.student_id = s.id) AS groups
-     FROM students s JOIN users u ON u.id = s.user_id WHERE ${whereSql}
-     ORDER BY u.full_name COLLATE NOCASE LIMIT ? OFFSET ?`,
+     FROM students s JOIN users u ON u.id = s.user_id LEFT JOIN branches b ON b.id = u.branch_id WHERE ${whereSql}
+     ORDER BY ${orderSql} LIMIT ? OFFSET ?`,
     ...params,
     size,
     offset,
@@ -83,6 +105,9 @@ export const POST = route({ permission: "students.manage" }, async (req, { user,
   if (!org) throw badRequest("Организация не найдена");
   const exists = get<{ id: number }>("SELECT id FROM users WHERE email = ?", body.email);
   if (exists) throw badRequest("Пользователь с таким email уже существует");
+  if (body.branchId && !get("SELECT 1 AS x FROM branches WHERE id = ? AND org_id = ?", body.branchId, orgId)) {
+    throw badRequest("Филиал не найден в этом центре");
+  }
 
   const created = tx(() => {
     const userId = insert(

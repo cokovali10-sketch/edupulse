@@ -18,7 +18,7 @@ import {
 import { api, errMsg, fmtTime } from "@/lib/client";
 import { useApi } from "@/lib/hooks";
 import { useMe } from "@/lib/me";
-import { useToast } from "@/components/providers";
+import { useI18n, useToast } from "@/components/providers";
 import {
   addDaysYmd,
   fmtYmdHuman,
@@ -30,21 +30,25 @@ import {
   ymdInTz,
   zonedToUtcIso,
 } from "@/lib/tz";
-import { Badge, Button, Card, EmptyState, ErrorState, Field, Modal, PageHeader, PageLoader, Select, cn } from "@/components/ui";
+import { Badge, Button, Card, ConfirmDialog, EmptyState, ErrorState, Field, Modal, PageHeader, PageLoader, Select, cn } from "@/components/ui";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-type View = "week" | "month";
+type View = "day" | "week" | "month";
 
 export default function SchedulePage() {
   const { me, can, role, loading: meLoading } = useMe();
   const toast = useToast();
+  const { locale } = useI18n();
   const router = useRouter();
   const tz = me?.org?.timezone || "UTC";
   const [view, setView] = useState<View>("week");
   const [anchor, setAnchor] = useState<string | null>(null);
   const [groupId, setGroupId] = useState("");
+  const [teacherFilter, setTeacherFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
   const [selected, setSelected] = useState<any | null>(null);
+  const [confirmAction, setConfirmAction] = useState<"delete" | "cancel" | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -53,6 +57,9 @@ export default function SchedulePage() {
   const { gridStart, days, label } = useMemo(() => {
     if (!today) return { gridStart: "", days: [] as string[], label: "" };
     const [y, m] = today.split("-").map(Number);
+    if (view === "day") {
+      return { gridStart: today, days: [today], label: `${fmtYmdHuman(today)} ${y}` };
+    }
     if (view === "week") {
       const start = addDaysYmd(today, -mondayIndex(today));
       const arr = Array.from({ length: 7 }, (_, i) => addDaysYmd(start, i));
@@ -79,21 +86,36 @@ export default function SchedulePage() {
 
   const canManage = can("schedule.manage");
   const canMark = can("attendance.mark");
+  const filteredItems = useMemo(() => {
+    return (data?.items ?? []).filter((it) => {
+      if (teacherFilter && (it.teacher || "") !== teacherFilter) return false;
+      if (statusFilter === "CANCELLED" && it.status !== "CANCELLED") return false;
+      if (statusFilter === "PLANNED" && it.status === "CANCELLED") return false;
+      return true;
+    });
+  }, [data, teacherFilter, statusFilter]);
+
+  const teacherNames = useMemo(
+    () => [...new Set((data?.items ?? []).map((it) => it.teacher).filter(Boolean) as string[])],
+    [data],
+  );
+
   const byDay = useMemo(() => {
     const map: Record<string, any[]> = {};
-    for (const it of data?.items ?? []) {
+    for (const it of filteredItems) {
       const key = ymdInTz(it.starts_at, tz);
       (map[key] = map[key] ?? []).push(it);
     }
     return map;
-  }, [data, tz]);
+  }, [filteredItems, tz]);
 
   const [form, setForm] = useState({ groupId: "", date: "", start: "16:00", end: "17:30", room: "", title: "", repeatWeeks: 1 });
   const [resched, setResched] = useState({ date: "", start: "", end: "", room: "" });
 
   function shift(delta: number) {
     if (!today) return;
-    if (view === "week") setAnchor(addDaysYmd(today, delta * 7));
+    if (view === "day") setAnchor(addDaysYmd(today, delta));
+    else if (view === "week") setAnchor(addDaysYmd(today, delta * 7));
     else {
       const [y, m] = today.split("-").map(Number);
       const d = new Date(Date.UTC(y, m - 1 + delta, 1));
@@ -159,13 +181,18 @@ export default function SchedulePage() {
     }
   }
 
-  async function deleteSelected() {
-    if (!selected) return;
-    if (!confirm("Удалить занятие из расписания? Если по нему уже есть журнал, используйте отмену.")) return;
+  async function runConfirmedScheduleAction() {
+    if (!selected || !confirmAction) return;
     setBusy(true);
     try {
-      await api.del(`/api/schedule/${selected.id}`);
-      toast.success("Занятие удалено");
+      if (confirmAction === "delete") {
+        await api.del(`/api/schedule/${selected.id}`);
+        toast.success("Занятие удалено");
+      } else {
+        await api.patch(`/api/schedule/${selected.id}`, { action: "cancel" });
+        toast.success("Занятие отменено, участники уведомлены");
+      }
+      setConfirmAction(null);
       setSelected(null);
       reload();
     } catch (e) {
@@ -183,16 +210,23 @@ export default function SchedulePage() {
   }
 
   const activeGroups = (groups.data?.items ?? []).filter((g: any) => g.is_active && g.teacher);
-  const todayYmd = today;
 
   if (meLoading || !today) return <PageLoader label="Загружаем расписание…" />;
+
+  const todayYmd = today;
 
   return (
     <div className="animate-fade-up">
       <PageHeader
-        eyebrow="Обучение"
-        title="Расписание"
-        sub={`Часовой пояс центра: ${tz}. ${role === "STUDENT" ? "Занятия ваших групп." : role === "PARENT" ? "Занятия групп ваших детей." : role === "TEACHER" ? "Занятия ваших групп." : "Все занятия центра. Конфликты по преподавателю, группе и кабинету проверяются автоматически."}`}
+        eyebrow={locale === "kz" ? "Оқыту" : locale === "en" ? "Learning" : "Обучение"}
+        title={locale === "kz" ? "Сабақ кестесі" : locale === "en" ? "Schedule" : "Расписание"}
+        sub={
+          locale === "kz"
+            ? `Орталық уақыт белдеуі: ${tz}. Барлық сабақтар мен уақыт сәйкестігін автоматты тексеру.`
+            : locale === "en"
+            ? `Center timezone: ${tz}. All classes with automatic conflict checks.`
+            : `Часовой пояс центра: ${tz}. ${role === "STUDENT" ? "Занятия ваших групп." : role === "PARENT" ? "Занятия групп ваших детей." : role === "TEACHER" ? "Занятия ваших групп." : "Все занятия центра. Конфликты по преподавателю, группе и кабинету проверяются автоматически."}`
+        }
         actions={
           canManage ? (
             <Button icon={<Plus className="h-4 w-4" />} onClick={() => openCreate()}>
@@ -217,7 +251,7 @@ export default function SchedulePage() {
             <h2 className="ml-2 font-display text-base font-semibold sm:text-lg">{label}</h2>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Select className="w-48" value={groupId} onChange={(e) => setGroupId(e.target.value)} aria-label="Фильтр по группе">
+            <Select className="w-44" value={groupId} onChange={(e) => setGroupId(e.target.value)} aria-label="Фильтр по группе">
               <option value="">Все группы</option>
               {(groups.data?.items ?? []).map((g: any) => (
                 <option key={g.id} value={g.id}>
@@ -225,10 +259,21 @@ export default function SchedulePage() {
                 </option>
               ))}
             </Select>
-            <div className="flex rounded-xl border border-line/15 bg-ink/[0.03] p-1">
-              {(["week", "month"] as View[]).map((v) => (
+            {teacherNames.length > 0 && (
+              <Select className="w-44" value={teacherFilter} onChange={(e) => setTeacherFilter(e.target.value)} aria-label="Фильтр по преподавателю">
+                <option value="">Все преподаватели</option>
+                {teacherNames.map((t) => <option key={t} value={t}>{t}</option>)}
+              </Select>
+            )}
+            <Select className="w-36" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Статус">
+              <option value="">Все статусы</option>
+              <option value="PLANNED">Активные</option>
+              <option value="CANCELLED">Отменённые</option>
+            </Select>
+            <div className="flex rounded-xl border border-border bg-bg-alt/70 p-1">
+              {(["day", "week", "month"] as View[]).map((v) => (
                 <button key={v} type="button" onClick={() => setView(v)} className={cn("rounded-lg px-3 py-1.5 text-xs font-medium transition-all", view === v ? "bg-primary text-white" : "text-muted hover:text-ink")}>
-                  {v === "week" ? "Неделя" : "Месяц"}
+                  {v === "day" ? "День" : v === "week" ? "Неделя" : "Месяц"}
                 </button>
               ))}
             </div>
@@ -240,6 +285,43 @@ export default function SchedulePage() {
         <ErrorState message={error} onRetry={reload} />
       ) : loading && !data ? (
         <PageLoader label="Загружаем занятия…" />
+      ) : view === "day" ? (
+        <Card className="card-pad">
+          <div className="mb-4 flex items-center justify-between">
+            <h3 className="font-display text-base font-semibold">{fmtYmdHuman(todayYmd)}</h3>
+            {canManage && (
+              <Button size="sm" variant="secondary" icon={<Plus className="h-3.5 w-3.5" />} onClick={() => openCreate(todayYmd)}>
+                Добавить занятие
+              </Button>
+            )}
+          </div>
+          {(byDay[todayYmd] ?? []).length === 0 ? (
+            <EmptyState icon={<CalendarDays className="h-5 w-5" />} title="На этот день занятий нет" />
+          ) : (
+            <div className="space-y-2.5">
+              {(byDay[todayYmd] ?? []).map((it) => (
+                <button
+                  key={it.id}
+                  type="button"
+                  onClick={() => openSelected(it)}
+                  className={cn("flex w-full items-center justify-between gap-3 rounded-xl border border-border bg-elevated/45 p-3.5 text-left hover:border-primary/40", it.status === "CANCELLED" && "opacity-60")}
+                >
+                  <div className="min-w-0 flex items-center gap-3">
+                    <span className="h-9 w-1.5 shrink-0 rounded-full" style={{ background: it.course_color || "#8B5CF6" }} />
+                    <div className="min-w-0">
+                      <p className={cn("truncate text-sm font-semibold", it.status === "CANCELLED" && "line-through")}>{it.title}</p>
+                      <p className="truncate text-xs text-muted">{it.group_name}{it.teacher ? ` · ${it.teacher}` : ""}{it.room ? ` · каб. ${it.room}` : ""}</p>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <Badge tone="primary">{fmtTime(it.starts_at, tz)}–{fmtTime(it.ends_at, tz)}</Badge>
+                    {statusBadge(it)}
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </Card>
       ) : view === "week" ? (
         <div className="grid gap-3 md:grid-cols-7">
           {days.map((d) => {
@@ -285,21 +367,48 @@ export default function SchedulePage() {
           })}
         </div>
       ) : (
-        <Card padded={false} className="overflow-hidden">
-          <div className="grid grid-cols-7 border-b border-line/10">
-            {WEEKDAYS_SHORT.map((w) => (
-              <div key={w} className="px-2 py-2.5 text-center text-[11px] font-semibold uppercase tracking-wider text-muted">
-                {w}
-              </div>
-            ))}
+        <>
+          {/* Mobile month agenda */}
+          <div className="space-y-2.5 sm:hidden">
+            {days.filter((d) => (byDay[d] ?? []).length > 0).length === 0 ? (
+              <Card><EmptyState icon={<CalendarDays className="h-5 w-5" />} title="В этом месяце занятий нет" /></Card>
+            ) : (
+              days.filter((d) => (byDay[d] ?? []).length > 0).map((d) => (
+                <Card key={d} className="p-3.5">
+                  <div className="mb-2 flex items-center justify-between text-xs font-semibold">
+                    <span className={d === todayYmd ? "text-accent" : "text-ink"}>{fmtYmdHuman(d)}</span>
+                    {canManage && (
+                      <button type="button" onClick={() => openCreate(d)} className="text-primary hover:underline">+ занятие</button>
+                    )}
+                  </div>
+                  <div className="space-y-1.5">
+                    {(byDay[d] ?? []).map((it) => (
+                      <button key={it.id} type="button" onClick={() => openSelected(it)} className="flex w-full items-center justify-between gap-2 rounded-xl border border-border/70 bg-elevated/40 px-3 py-2 text-left text-xs">
+                        <span className="truncate font-medium">{it.title} · <span className="text-muted">{it.group_name}</span></span>
+                        <span className="shrink-0 font-semibold text-accent">{fmtTime(it.starts_at, tz)}</span>
+                      </button>
+                    ))}
+                  </div>
+                </Card>
+              ))
+            )}
           </div>
-          <div className="grid grid-cols-7">
-            {days.map((d) => {
-              const isToday = d === todayYmd;
-              const inMonth = d.slice(0, 7) === today.slice(0, 7);
-              const items = byDay[d] ?? [];
-              return (
-                <div key={d} className={cn("min-h-[104px] border-b border-r border-line/8 p-1.5 sm:min-h-[128px] sm:p-2", !inMonth && "bg-ink/[0.02] opacity-55")}>
+
+          <Card padded={false} className="hidden overflow-hidden sm:block">
+            <div className="grid grid-cols-7 border-b border-line/10">
+              {WEEKDAYS_SHORT.map((w) => (
+                <div key={w} className="px-2 py-2.5 text-center text-[11px] font-semibold uppercase tracking-wider text-muted">
+                  {w}
+                </div>
+              ))}
+            </div>
+            <div className="grid grid-cols-7">
+              {days.map((d) => {
+                const isToday = d === todayYmd;
+                const inMonth = d.slice(0, 7) === today.slice(0, 7);
+                const items = byDay[d] ?? [];
+                return (
+                  <div key={d} className={cn("group min-h-[104px] border-b border-r border-line/8 p-1.5 sm:min-h-[128px] sm:p-2", !inMonth && "bg-ink/[0.02] opacity-55")}>
                   <div className="mb-1 flex items-center justify-between">
                     <span className={cn("flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold", isToday ? "bg-primary text-white" : inMonth ? "" : "text-muted")}>{Number(d.slice(8))}</span>
                     {canManage && inMonth && (
@@ -331,6 +440,7 @@ export default function SchedulePage() {
             })}
           </div>
         </Card>
+        </>
       )}
 
       {data && data.items.length === 0 && view === "week" && (
@@ -350,7 +460,7 @@ export default function SchedulePage() {
           selected ? (
             <>
               {canManage && selected.status === "PLANNED" && (
-                <Button variant="danger" icon={<Ban className="h-4 w-4" />} onClick={() => void patchSelected({ action: "cancel" }, "Занятие отменено, участники уведомлены")} disabled={busy}>
+                <Button variant="danger" icon={<Ban className="h-4 w-4" />} onClick={() => setConfirmAction("cancel")} disabled={busy}>
                   Отменить
                 </Button>
               )}
@@ -359,7 +469,7 @@ export default function SchedulePage() {
                   <Button variant="secondary" icon={<RotateCcw className="h-4 w-4" />} onClick={() => void patchSelected({ action: "restore" }, "Занятие восстановлено")} disabled={busy}>
                     Восстановить
                   </Button>
-                  <Button variant="danger" icon={<Trash2 className="h-4 w-4" />} onClick={() => void deleteSelected()} disabled={busy}>
+                  <Button variant="danger" icon={<Trash2 className="h-4 w-4" />} onClick={() => setConfirmAction("delete")} disabled={busy}>
                     Удалить
                   </Button>
                 </>
@@ -502,6 +612,20 @@ export default function SchedulePage() {
           <p className="text-xs text-muted sm:col-span-2">Время указано в часовом поясе центра ({tz}). Ученики, родители и преподаватель получат уведомления о новом занятии.</p>
         </div>
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(confirmAction)}
+        onClose={() => !busy && setConfirmAction(null)}
+        onConfirm={runConfirmedScheduleAction}
+        loading={busy}
+        title={confirmAction === "delete" ? "Удалить занятие?" : "Отменить занятие?"}
+        confirmLabel={confirmAction === "delete" ? "Удалить" : "Отменить занятие"}
+        message={
+          confirmAction === "delete"
+            ? "Занятие будет удалено из расписания. Если по нему уже есть журнал, используйте отмену."
+            : "Занятие будет отменено, а ученики, родители и преподаватель получат уведомление."
+        }
+      />
     </div>
   );
 }

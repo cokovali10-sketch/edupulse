@@ -2,12 +2,12 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { CalendarDays, Plus, Users } from "lucide-react";
+import { CalendarDays, Plus, Search, Users } from "lucide-react";
 import { api, errMsg, fmtDateTime } from "@/lib/client";
 import { useApi } from "@/lib/hooks";
 import { useMe } from "@/lib/me";
-import { useToast } from "@/components/providers";
-import { Badge, Button, Card, EmptyState, ErrorState, Field, Modal, PageHeader, ProgressBar, SectionTitle, TableSkeleton, cn } from "@/components/ui";
+import { useI18n, useToast } from "@/components/providers";
+import { Badge, Button, Card, EmptyState, ErrorState, Field, Modal, PageHeader, ProgressBar, SectionTitle, Select, TableSkeleton, cn } from "@/components/ui";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -27,16 +27,31 @@ interface GroupRow {
 export default function GroupsPage() {
   const { can, role } = useMe();
   const toast = useToast();
+  const { locale } = useI18n();
   const { data, error, loading, reload } = useApi<{ items: GroupRow[] }>("/api/groups");
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [courseFilter, setCourseFilter] = useState("");
+  const [showArchived, setShowArchived] = useState(false);
   const [form, setForm] = useState({ name: "", courseId: "", teacherId: "", branchId: "", capacity: 12 });
   const courses = useApi<{ items: any[] }>(can("courses.view") ? "/api/courses" : null);
   const teachers = useApi<{ items: any[] }>(can("teachers.manage") ? "/api/teachers" : null);
   const branches = useApi<{ items: any[] }>(can("settings.manage") ? "/api/branches" : null);
 
   const canManage = can("groups.manage");
+
+  const filtered = (data?.items ?? []).filter((g) => {
+    if (!showArchived && !g.is_active) return false;
+    if (courseFilter && (g.course || "") !== courseFilter) return false;
+    if (search.trim()) {
+      const q = search.trim().toLowerCase();
+      return g.name.toLowerCase().includes(q) || (g.course || "").toLowerCase().includes(q) || (g.teacher || "").toLowerCase().includes(q);
+    }
+    return true;
+  });
+  const courseNames = [...new Set((data?.items ?? []).map((g) => g.course).filter(Boolean) as string[])];
 
   async function create() {
     setFormError(null);
@@ -67,23 +82,46 @@ export default function GroupsPage() {
   return (
     <div className="animate-fade-up">
       <PageHeader
-        eyebrow="Обучение"
-        title={role === "STUDENT" || role === "PARENT" ? "Учебные группы" : "Группы"}
+        eyebrow={locale === "kz" ? "Оқыту" : locale === "en" ? "Learning" : "Обучение"}
+        title={
+          role === "STUDENT" || role === "PARENT"
+            ? locale === "kz" ? "Оқу топтары" : locale === "en" ? "Study Groups" : "Учебные группы"
+            : locale === "kz" ? "Топтар" : locale === "en" ? "Groups" : "Группы"
+        }
         sub={role === "TEACHER" ? "Только ваши группы: состав, расписание и успеваемость." : "Учебные группы центра: курс, преподаватель, заполненность и ближайшее занятие."}
-        actions={canManage ? <Button icon={<Plus className="h-4 w-4" />} onClick={() => setOpen(true)}>Создать группу</Button> : undefined}
+        actions={canManage ? <Button icon={<Plus className="h-4 w-4" />} onClick={() => { setFormError(null); setOpen(true); }}>Создать группу</Button> : undefined}
       />
+
+      <Card className="mb-5" padded={false}>
+        <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+            <input className="input pl-10" placeholder="Поиск группы, курса или преподавателя…" value={search} onChange={(e) => setSearch(e.target.value)} />
+          </div>
+          {courseNames.length > 0 && (
+            <Select className="sm:w-52" value={courseFilter} onChange={(e) => setCourseFilter(e.target.value)}>
+              <option value="">Все курсы</option>
+              {courseNames.map((c) => <option key={c} value={c}>{c}</option>)}
+            </Select>
+          )}
+          <label className="inline-flex shrink-0 cursor-pointer items-center gap-2 text-sm text-muted">
+            <input type="checkbox" className="h-4 w-4 accent-[rgb(var(--c-primary))]" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
+            Архив
+          </label>
+        </div>
+      </Card>
 
       {loading && !data ? (
         <Card><TableSkeleton rows={5} /></Card>
       ) : error && !data ? (
         <ErrorState message={error} onRetry={reload} />
-      ) : !data || data.items.length === 0 ? (
+      ) : filtered.length === 0 ? (
         <Card>
-          <EmptyState icon={<Users className="h-5 w-5" />} title="Групп пока нет" text={canManage ? "Создайте группу, назначьте курс и преподавателя, добавьте учеников." : "Вас ещё не добавили в группы."} action={canManage ? <Button icon={<Plus className="h-4 w-4" />} onClick={() => setOpen(true)}>Создать группу</Button> : undefined} />
+          <EmptyState icon={<Users className="h-5 w-5" />} title="Групп не найдено" text={canManage ? "Измените фильтры или создайте новую группу." : "Вас ещё не добавили в группы."} action={canManage ? <Button icon={<Plus className="h-4 w-4" />} onClick={() => { setFormError(null); setOpen(true); }}>Создать группу</Button> : undefined} />
         </Card>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {data.items.map((g) => (
+          {filtered.map((g) => (
             <Link key={g.id} href={`/groups/${g.id}`} className={cn("card card-hover card-pad block", !g.is_active && "opacity-60")}>
               <div className="flex items-start justify-between gap-3">
                 <span className="flex h-11 w-11 items-center justify-center rounded-2xl text-white" style={{ background: g.course_color || "#7867FF" }}>

@@ -3,32 +3,73 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { CheckCircle2, Info, X, XCircle } from "lucide-react";
+import { translate, type I18nKey, type Locale } from "@/lib/i18n";
 
 // ── Theme ────────────────────────────────────────────────────────────────────
 
 export type Theme = "dark" | "light";
+export type Concept = "aurora" | "cosmic" | "arctic";
 
 interface ThemeCtx {
   theme: Theme;
+  concept: Concept;
+  locale: Locale;
   toggle: () => void;
   setTheme: (t: Theme) => void;
+  setConcept: (c: Concept) => void;
+  setLocale: (l: Locale) => void;
+  t: (key: I18nKey) => string;
 }
 
-const ThemeContext = createContext<ThemeCtx>({ theme: "dark", toggle: () => {}, setTheme: () => {} });
+const ThemeContext = createContext<ThemeCtx>({
+  theme: "dark",
+  concept: "cosmic",
+  locale: "ru",
+  toggle: () => {},
+  setTheme: () => {},
+  setConcept: () => {},
+  setLocale: () => {},
+  t: (k) => translate("ru", k),
+});
 
 export function useTheme() {
   return useContext(ThemeContext);
 }
 
+export function useI18n() {
+  const { locale, setLocale, t } = useContext(ThemeContext);
+  return { locale, setLocale, t };
+}
+
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<Theme>("dark");
+  const [concept, setConceptState] = useState<Concept>("cosmic");
+  const [locale, setLocaleState] = useState<Locale>("ru");
 
   useEffect(() => {
-    const stored = (localStorage.getItem("edupulse-theme") as Theme | null) || null;
-    const initial: Theme = stored === "light" || stored === "dark" ? stored : "dark";
-    setThemeState(initial);
-    document.documentElement.dataset.theme = initial;
+    const storedT = (localStorage.getItem("edupulse-theme") as Theme | null) || null;
+    const storedL = (localStorage.getItem("edupulse-locale") as Locale | null) || null;
+    const initialT: Theme = storedT === "light" || storedT === "dark" ? storedT : "dark";
+    const initialL: Locale = storedL === "ru" || storedL === "kz" || storedL === "en" ? storedL : "ru";
+    setThemeState(initialT);
+    setConceptState("cosmic");
+    setLocaleState(initialL);
+    document.documentElement.dataset.theme = initialT;
+    document.documentElement.dataset.concept = "cosmic";
+    document.documentElement.lang = initialL === "kz" ? "kk" : initialL;
   }, []);
+
+  const setLocale = useCallback((l: Locale) => {
+    setLocaleState(l);
+    document.documentElement.lang = l === "kz" ? "kk" : l;
+    try {
+      localStorage.setItem("edupulse-locale", l);
+    } catch {
+      /* storage disabled */
+    }
+  }, []);
+
+  const t = useCallback((key: I18nKey) => translate(locale, key), [locale]);
 
   const setTheme = useCallback((t: Theme) => {
     setThemeState(t);
@@ -40,9 +81,22 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const setConcept = useCallback((c: Concept) => {
+    setConceptState(c);
+    document.documentElement.dataset.concept = c;
+    try {
+      localStorage.setItem("edupulse-concept", c);
+    } catch {
+      /* storage disabled */
+    }
+  }, []);
+
   const toggle = useCallback(() => setTheme(theme === "dark" ? "light" : "dark"), [theme, setTheme]);
 
-  const value = useMemo(() => ({ theme, toggle, setTheme }), [theme, toggle, setTheme]);
+  const value = useMemo(
+    () => ({ theme, concept, locale, toggle, setTheme, setConcept, setLocale, t }),
+    [theme, concept, locale, toggle, setTheme, setConcept, setLocale, t],
+  );
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 

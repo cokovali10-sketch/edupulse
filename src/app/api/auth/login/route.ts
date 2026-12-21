@@ -58,6 +58,7 @@ export const POST = route({ isPublic: true, limit: 20 }, async (req, { ip }) => 
     ok: true,
     data: { id: user.id, role: user.role, name: user.full_name, email: user.email, orgId: user.org_id },
   });
-  res.cookies.set(SESSION_COOKIE, token, sessionCookieOptions());
+  const isHttps = req.headers.get("x-forwarded-proto") === "https" || req.url.startsWith("https://");
+  res.cookies.set(SESSION_COOKIE, token, sessionCookieOptions(isHttps));
   return res;
 });

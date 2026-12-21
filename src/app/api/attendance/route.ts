@@ -1,7 +1,20 @@
-import { route } from "@/lib/api";
+import { route, forbidden } from "@/lib/api";
 import { all, get } from "@/lib/db";
-import { accessibleStudentIds, assertStudentAccess, isAdmin, teacherOf } from "@/lib/access";
+import { accessibleStudentIds, assertGroupAccess, assertStudentAccess, isAdmin, teacherOf } from "@/lib/access";
 import { attendanceRowsForStudent } from "@/lib/queries";
+import { addDays, startOfDayInTz } from "@/lib/time";
+
+function parseDateBound(raw: string | null, tz: string, isEnd: boolean): string | null {
+  if (!raw) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+    const [y, m, d] = raw.split("-").map(Number);
+    const base = startOfDayInTz(tz, new Date(Date.UTC(y, m - 1, d, 12, 0, 0)));
+    return (isEnd ? addDays(base, 1) : base).toISOString();
+  }
+  const t = Date.parse(raw);
+  if (Number.isNaN(t)) return null;
+  return new Date(t).toISOString();
+}
 
 /**
  * GET /api/attendance?studentId=...            → attendance history of one accessible student
@@ -12,6 +25,9 @@ export const GET = route({ permission: "attendance.view" }, async (req, { user, 
   let studentId = Number(url.searchParams.get("studentId")) || null;
   const from = url.searchParams.get("from");
   const to = url.searchParams.get("to");
+  const tz = get<{ timezone: string }>("SELECT timezone FROM organizations WHERE id = ?", orgId)?.timezone ?? "UTC";
+  const fromIso = parseDateBound(from, tz, false);
+  const toIso = parseDateBound(to, tz, true);
 
   if (!studentId && (user.role === "STUDENT" || user.role === "PARENT")) {
     const ids = accessibleStudentIds(user);
@@ -21,9 +37,12 @@ export const GET = route({ permission: "attendance.view" }, async (req, { user, 
 
   if (studentId) {
     const s = assertStudentAccess(user, studentId);
+    const sTz = get<{ timezone: string }>("SELECT timezone FROM organizations WHERE id = ?", s.org_id)?.timezone ?? tz;
+    const sFromIso = parseDateBound(from, sTz, false);
+    const sToIso = parseDateBound(to, sTz, true);
     let rows = attendanceRowsForStudent(studentId, 300);
-    if (from && !Number.isNaN(Date.parse(from))) rows = rows.filter((r) => r.starts_at >= new Date(from).toISOString());
-    if (to && !Number.isNaN(Date.parse(to))) rows = rows.filter((r) => r.starts_at <= new Date(to).toISOString());
+    if (sFromIso) rows = rows.filter((r) => r.starts_at >= sFromIso);
+    if (sToIso) rows = rows.filter((r) => r.starts_at < sToIso);
     const counts = { PRESENT: 0, ABSENT: 0, LATE: 0, EXCUSED: 0 } as Record<string, number>;
     for (const r of rows) counts[r.status] = (counts[r.status] ?? 0) + 1;
     const total = rows.length;
@@ -43,23 +62,29 @@ export const GET = route({ permission: "attendance.view" }, async (req, { user, 
   const groupId = Number(url.searchParams.get("groupId")) || null;
   let gids: number[];
   if (isAdmin(user)) {
-    gids = groupId ? [groupId] : all<{ id: number }>("SELECT id FROM groups WHERE org_id = ?", orgId).map((g) => g.id);
+    if (groupId) {
+      assertGroupAccess(user, groupId);
+      gids = [groupId];
+    } else {
+      gids = all<{ id: number }>("SELECT id FROM groups WHERE org_id = ?", orgId).map((g) => g.id);
+    }
   } else {
     const t = teacherOf(user.id);
     const own = t ? all<{ id: number }>("SELECT id FROM groups WHERE teacher_id = ?", t.id).map((g) => g.id) : [];
-    gids = groupId ? own.filter((g) => g === groupId) : own;
+    if (groupId && !own.includes(groupId)) throw forbidden("Нет доступа к журналу этой группы");
+    gids = groupId ? [groupId] : own;
   }
-  if (gids.length === 0) return { mode: "sessions", items: [] };
+  if (gids.length === 0) return { mode: "sessions", items: [], timezone: tz };
   const ph = gids.map(() => "?").join(",");
   const params: (string | number)[] = [...gids];
   let dateSql = "";
-  if (from && !Number.isNaN(Date.parse(from))) {
+  if (fromIso) {
     dateSql += " AND s.starts_at >= ?";
-    params.push(new Date(from).toISOString());
+    params.push(fromIso);
   }
-  if (to && !Number.isNaN(Date.parse(to))) {
-    dateSql += " AND s.starts_at <= ?";
-    params.push(new Date(to).toISOString());
+  if (toIso) {
+    dateSql += " AND s.starts_at < ?";
+    params.push(toIso);
   }
   const items = all<{
     session_id: number;

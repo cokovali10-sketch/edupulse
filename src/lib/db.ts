@@ -11,7 +11,9 @@ const g = globalThis as unknown as {
 };
 
 export function dbFile(): string {
-  return process.env.DATABASE_PATH || path.join(process.cwd(), ".data", "edupulse.db");
+  if (process.env.DATABASE_PATH) return process.env.DATABASE_PATH;
+  if (process.env.VERCEL) return "/tmp/edupulse.db";
+  return path.join(process.cwd(), ".data", "edupulse.db");
 }
 
 export function migrationsDir(): string {
@@ -39,6 +41,12 @@ export function getDb(): DatabaseSync {
     }
   }
   fs.mkdirSync(path.dirname(file), { recursive: true });
+  if (process.env.VERCEL && file === "/tmp/edupulse.db" && !fs.existsSync(file)) {
+    const bundledDb = path.join(process.cwd(), ".data", "edupulse.db");
+    if (fs.existsSync(bundledDb)) {
+      fs.copyFileSync(bundledDb, file);
+    }
+  }
   const db = new DatabaseSync(file);
   db.exec("PRAGMA journal_mode = WAL");
   db.exec("PRAGMA foreign_keys = ON");

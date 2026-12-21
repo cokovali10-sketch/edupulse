@@ -6,6 +6,9 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   serverExternalPackages: ["node:sqlite", "exceljs", "bcryptjs"],
+  outputFileTracingIncludes: {
+    "/**": ["./db/**/*", "./.data/edupulse.db"],
+  },
   experimental: {
     serverActions: { bodySizeLimit: "4mb" },
   },

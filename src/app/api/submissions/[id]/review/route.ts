@@ -33,6 +33,9 @@ export const POST = route<{ id: string }>({ permission: "assignments.review" }, 
     subId,
   );
   if (!sub) throw notFound("Решение не найдено");
+  if (user.role === "ADMIN" && sub.org_id !== user.orgId) {
+    throw forbidden("Задание относится к другому центру");
+  }
   if (!isAdmin(user)) {
     const t = teacherOf(user.id);
     const owns = t && get("SELECT 1 AS x FROM groups WHERE id = ? AND teacher_id = ?", sub.group_id, t.id);
@@ -54,9 +57,13 @@ export const POST = route<{ id: string }>({ permission: "assignments.review" }, 
 
   // XP ledger: award once when reviewed; revoke with a compensating entry when sent back.
   const active = get<{ id: number }>(
-    "SELECT id FROM xp_transactions WHERE user_id = ? AND source_type = 'assignment' AND source_id = ? AND revoked_at IS NULL AND compensates_id IS NULL",
+    `SELECT id FROM xp_transactions
+     WHERE user_id = ? AND source_type = 'assignment' AND (source_id = ? OR source_id LIKE ?)
+       AND revoked_at IS NULL AND compensates_id IS NULL
+     ORDER BY id DESC LIMIT 1`,
     sub.student_user_id,
     String(subId),
+    `${subId}#%`,
   );
   let xpAwarded = 0;
   let xpRevoked = false;

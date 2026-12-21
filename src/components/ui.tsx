@@ -76,10 +76,22 @@ export function Card({
   className,
   children,
   padded = true,
+  variant = "panel",
   ...rest
-}: React.HTMLAttributes<HTMLDivElement> & { padded?: boolean }) {
+}: React.HTMLAttributes<HTMLDivElement> & {
+  padded?: boolean;
+  variant?: "panel" | "elevated" | "floating" | "data";
+}) {
+  const glassCls =
+    variant === "elevated"
+      ? "glass-elevated rounded-xl2"
+      : variant === "floating"
+        ? "glass-floating rounded-xl2"
+        : variant === "data"
+          ? "glass-data rounded-xl2"
+          : "card";
   return (
-    <div className={cn("card", padded && "card-pad", className)} {...rest}>
+    <div className={cn(glassCls, padded && "card-pad", className)} {...rest}>
       {children}
     </div>
   );
@@ -121,14 +133,14 @@ export function StatCard({
     accent: "bg-accent/15 text-accent",
   };
   return (
-    <div className={cn("card card-hover card-pad relative overflow-hidden", className)}>
+    <div className={cn("glass-elevated rounded-xl2 card-hover card-pad relative overflow-hidden", className)}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs font-medium text-muted">{label}</p>
-          <p className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">{value}</p>
+          <p className="kpi-num mt-2 text-2xl sm:text-3xl">{value}</p>
           {hint && <p className="mt-1.5 text-xs text-muted">{hint}</p>}
         </div>
-        {icon && <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl", tones[tone])}>{icon}</div>}
+        {icon && <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10", tones[tone])}>{icon}</div>}
       </div>
     </div>
   );
@@ -167,7 +179,7 @@ export function Avatar({ name, color, size = 36, className }: { name: string; co
   return (
     <span
       className={cn("inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white shadow-sm", className)}
-      style={{ width: size, height: size, fontSize: Math.max(10, size * 0.36), background: `linear-gradient(135deg, ${color || "#7867FF"}, ${color || "#7867FF"}99)` }}
+      style={{ width: size, height: size, fontSize: Math.max(10, size * 0.36), background: `linear-gradient(135deg, ${color || "#8875FF"}, ${color || "#65DDF2"}bb)` }}
       aria-hidden
     >
       {initials(name)}
@@ -385,7 +397,7 @@ export function Modal({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 16, scale: 0.98 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className={cn("glass-strong relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-3xl shadow-soft sm:rounded-3xl", widths[size])}
+            className={cn("glass-modal relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-3xl shadow-soft sm:rounded-3xl", widths[size])}
           >
             <div className="flex items-start justify-between gap-4 border-b border-line/10 px-5 py-4 sm:px-6">
               <div className="min-w-0">
@@ -421,24 +433,36 @@ export function Tabs<T extends string>({
 }) {
   return (
     <div className={cn("no-scrollbar flex gap-1 overflow-x-auto rounded-2xl border border-line/15 bg-ink/[0.025] p-1", className)} role="tablist">
-      {tabs.map((t) => (
-        <button
-          key={t.value}
-          type="button"
-          role="tab"
-          aria-selected={value === t.value}
-          onClick={() => onChange(t.value)}
-          className={cn(
-            "inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium transition-all",
-            value === t.value ? "bg-primary text-white shadow-[0_8px_24px_-10px_rgba(120,103,255,.8)]" : "text-muted hover:bg-ink/[0.05] hover:text-ink",
-          )}
-        >
-          {t.label}
-          {t.count !== undefined && (
-            <span className={cn("rounded-full px-1.5 py-0.5 text-[10px] font-semibold", value === t.value ? "bg-white/20" : "bg-line/15")}>{t.count}</span>
-          )}
-        </button>
-      ))}
+      {tabs.map((t) => {
+        const active = value === t.value;
+        return (
+          <button
+            key={t.value}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={() => onChange(t.value)}
+            className={cn(
+              "relative inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium transition-colors",
+              active ? "text-on-primary" : "text-ink-2 hover:bg-elevated/60 hover:text-ink",
+            )}
+          >
+            {active && (
+              <motion.span
+                layoutId="ep-tab-pill"
+                transition={{ type: "spring", stiffness: 380, damping: 30 }}
+                className="absolute inset-0 rounded-xl bg-primary shadow-[0_8px_22px_-8px_rgb(var(--c-primary)/0.6)]"
+              />
+            )}
+            <span className="relative z-10 inline-flex items-center gap-1.5">
+              {t.label}
+              {t.count !== undefined && (
+                <span className={cn("rounded-full px-1.5 py-0.5 text-[10px] font-semibold", active ? "bg-white/20" : "bg-line/15")}>{t.count}</span>
+              )}
+            </span>
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -472,14 +496,258 @@ export function Pagination({ page, size, total, onPage }: { page: number; size: 
 
 export function LevelPill({ level, name, xp }: { level: number; name?: string; xp?: number }) {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-primary/20 to-secondary/15 px-2.5 py-1 text-2xs font-semibold text-accent">
-      <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] text-white">{level}</span>
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/15 px-2.5 py-1 text-2xs font-semibold text-primary">
+      <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-on-primary">{level}</span>
       {name && <span>{name}</span>}
-      {xp !== undefined && <span className="text-muted">· {xp} XP</span>}
+      {xp !== undefined && <span className="text-ink-2">· {xp} XP</span>}
     </span>
   );
 }
 
+export function ProgressRing({
+  value,
+  size = 84,
+  stroke = 7,
+  label,
+  sub,
+}: {
+  value: number;
+  size?: number;
+  stroke?: number;
+  label?: string;
+  sub?: string;
+}) {
+  const clamped = Math.max(0, Math.min(100, value));
+  const r = (size - stroke) / 2;
+  const circ = 2 * Math.PI * r;
+  const offset = circ - (clamped / 100) * circ;
+  return (
+    <div className="relative inline-flex shrink-0 items-center justify-center" style={{ width: size, height: size }}>
+      <svg width={size} height={size} className="-rotate-90">
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgb(var(--c-border))" strokeWidth={stroke} />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke="rgb(var(--c-primary))"
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={circ}
+          strokeDashoffset={offset}
+          className="transition-all duration-700 ease-out"
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+        <span className="kpi-num text-sm text-ink">{label ?? `${clamped}%`}</span>
+        {sub && <span className="text-[9px] text-muted">{sub}</span>}
+      </div>
+    </div>
+  );
+}
+
+export function ActivityHeatmap({
+  data,
+}: {
+  data: { date: string; count: number; label?: string }[];
+}) {
+  const max = Math.max(1, ...data.map((d) => d.count));
+  return (
+    <div className="space-y-2">
+      <div className="grid grid-cols-7 gap-1.5 sm:grid-cols-10 md:grid-cols-15">
+        {data.map((d) => {
+          const ratio = d.count / max;
+          const cls =
+            d.count === 0
+              ? "bg-elevated/70 border-border/60"
+              : ratio >= 0.75
+                ? "bg-primary border-primary/80 shadow-[0_0_12px_rgb(var(--c-primary)/0.38)]"
+                : ratio >= 0.4
+                  ? "bg-secondary/80 border-secondary/60"
+                  : "bg-primary/35 border-primary/40";
+          return (
+            <div
+              key={d.date}
+              title={`${d.label || d.date}: ${d.count}`}
+              className={cn("h-6 rounded-md border transition-transform hover:scale-110", cls)}
+            />
+          );
+        })}
+      </div>
+      <div className="flex items-center justify-between text-[11px] text-muted">
+        <span>Меньше активности</span>
+        <div className="flex items-center gap-1">
+          <span className="h-2.5 w-2.5 rounded-sm border border-border bg-elevated/70" />
+          <span className="h-2.5 w-2.5 rounded-sm bg-primary/35" />
+          <span className="h-2.5 w-2.5 rounded-sm bg-secondary/80" />
+          <span className="h-2.5 w-2.5 rounded-sm bg-primary" />
+        </div>
+        <span>Больше</span>
+      </div>
+    </div>
+  );
+}
+
 export function Divider({ className }: { className?: string }) {
-  return <div className={cn("h-px w-full bg-line/10", className)} />;
+  return <div className={cn("h-px w-full bg-border/60", className)} />;
+}
+
+export const Dialog = Modal;
+
+export function ConfirmDialog({
+  open,
+  onClose,
+  onConfirm,
+  title = "Подтвердите действие",
+  message,
+  confirmLabel = "Подтвердить",
+  cancelLabel = "Отмена",
+  tone = "danger",
+  loading = false,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onConfirm: () => void | Promise<void>;
+  title?: string;
+  message: React.ReactNode;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  tone?: "danger" | "primary";
+  loading?: boolean;
+}) {
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={title}
+      size="sm"
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose} disabled={loading}>
+            {cancelLabel}
+          </Button>
+          <Button variant={tone === "danger" ? "danger" : "primary"} onClick={onConfirm} loading={loading}>
+            {confirmLabel}
+          </Button>
+        </>
+      }
+    >
+      <div className="text-sm text-muted">{message}</div>
+    </Modal>
+  );
+}
+
+export function Dropdown({
+  trigger,
+  items,
+  align = "right",
+}: {
+  trigger: React.ReactNode;
+  items: { label: string; icon?: React.ReactNode; onClick: () => void; danger?: boolean; disabled?: boolean }[];
+  align?: "left" | "right";
+}) {
+  const [open, setOpen] = React.useState(false);
+  const ref = React.useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDoc = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, [open]);
+
+  return (
+    <div ref={ref} className="relative inline-block">
+      <div onClick={() => setOpen((o) => !o)}>{trigger}</div>
+      {open && (
+        <div
+          className={cn(
+            "glass-strong absolute top-full z-40 mt-1.5 min-w-[180px] rounded-xl p-1 shadow-soft",
+            align === "right" ? "right-0" : "left-0",
+          )}
+        >
+          {items.map((it, idx) => (
+            <button
+              key={idx}
+              type="button"
+              disabled={it.disabled}
+              onClick={() => {
+                setOpen(false);
+                it.onClick();
+              }}
+              className={cn(
+                "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors disabled:opacity-40",
+                it.danger ? "text-danger hover:bg-danger/10" : "text-ink hover:bg-primary/10",
+              )}
+            >
+              {it.icon}
+              <span>{it.label}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function Tooltip({ text, children }: { text: string; children: React.ReactNode }) {
+  return (
+    <span className="group/tip relative inline-flex items-center">
+      {children}
+      <span
+        role="tooltip"
+        className="pointer-events-none absolute bottom-full left-1/2 z-40 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-lg border border-border bg-elevated px-2.5 py-1 text-[11px] font-medium text-ink opacity-0 shadow-soft transition-opacity group-hover/tip:opacity-100"
+      >
+        {text}
+      </span>
+    </span>
+  );
+}
+
+export function Table({ children, className }: { children: React.ReactNode; className?: string }) {
+  return (
+    <div className={cn("table-wrap", className)}>
+      <table className="w-full">{children}</table>
+    </div>
+  );
+}
+
+export function SafeImage({
+  src,
+  alt,
+  className,
+  fallbackColor = "#8B5CF6",
+  priority = false,
+}: {
+  src: string;
+  alt: string;
+  className?: string;
+  fallbackColor?: string;
+  priority?: boolean;
+}) {
+  const [failed, setFailed] = React.useState(false);
+  if (failed || !src) {
+    return (
+      <div
+        className={cn("flex items-center justify-center bg-gradient-to-br from-surface via-elevated to-bg-alt text-muted", className)}
+        style={{ backgroundImage: `radial-gradient(circle at 25% 20%, ${fallbackColor}35, transparent 65%)` }}
+        role="img"
+        aria-label={alt}
+      >
+        <span className="text-xs font-medium opacity-75">{alt.slice(0, 32)}</span>
+      </div>
+    );
+  }
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={src}
+      alt={alt}
+      loading={priority ? "eager" : "lazy"}
+      decoding="async"
+      onError={() => setFailed(true)}
+      className={cn("object-cover", className)}
+    />
+  );
 }

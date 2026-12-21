@@ -3,6 +3,7 @@ import { route, readJson, validate, badRequest, forbidden } from "@/lib/api";
 import { all, get, insert, tx } from "@/lib/db";
 import { isAdmin, assertGroupAccess } from "@/lib/access";
 import { assertNoConflicts, notifyScheduleChange } from "@/lib/schedule";
+import { tzOffsetMs } from "@/lib/time";
 import { audit } from "@/lib/audit";
 
 const DAY = 86400_000;
@@ -101,11 +102,18 @@ export const POST = route({ permission: "schedule.manage" }, async (req, { user,
   const room = body.room?.trim() || null;
   const title = body.title?.trim() || g.course_title || g.name;
 
-  // Validate all occurrences before inserting anything.
+  // Validate all occurrences before inserting anything, preserving wall-clock time across DST.
+  const tz = get<{ timezone: string }>("SELECT timezone FROM organizations WHERE id = ?", orgId)?.timezone || "UTC";
+  const baseStartOff = tzOffsetMs(tz, start);
+  const baseEndOff = tzOffsetMs(tz, end);
   const planned: { startsAt: string; endsAt: string }[] = [];
   for (let w = 0; w < weeks; w++) {
-    const sIso = new Date(start.getTime() + w * 7 * DAY).toISOString();
-    const eIso = new Date(end.getTime() + w * 7 * DAY).toISOString();
+    const rawS = new Date(start.getTime() + w * 7 * DAY);
+    const rawE = new Date(end.getTime() + w * 7 * DAY);
+    const sDate = new Date(rawS.getTime() + (baseStartOff - tzOffsetMs(tz, rawS)));
+    const eDate = new Date(rawE.getTime() + (baseEndOff - tzOffsetMs(tz, rawE)));
+    const sIso = sDate.toISOString();
+    const eIso = eDate.toISOString();
     assertNoConflicts({ orgId, groupId: g.id, teacherId: g.teacher_id, branchId: g.branch_id, room, startsAt: sIso, endsAt: eIso });
     planned.push({ startsAt: sIso, endsAt: eIso });
   }
