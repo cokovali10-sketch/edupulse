@@ -625,7 +625,7 @@ function AttendanceMatrix({ items, tz, onOpen }: { items: any[]; tz: string; onO
     if (!sameGroupItems.length) return;
     let active = true;
     setLoading(true);
-    Promise.all(sameGroupItems.map((s) => api<any>(`/api/attendance?sessionId=${s.id}`).catch(() => null)))
+    Promise.all(sameGroupItems.map((s) => api.get<any>(`/api/attendance?sessionId=${s.id}`).catch(() => null)))
       .then((results) => {
         if (!active) return;
         const firstValid = results.find((r) => r?.members?.length);
@@ -691,7 +691,7 @@ function AttendanceMatrix({ items, tz, onOpen }: { items: any[]; tz: string; onO
             ) : (
               groupData.members.map((m) => (
                 <tr key={m.student_id} className="hover:bg-surface-2/40">
-                  <td className="sticky left-0 bg-surface-1 px-4 py-2.5 font-medium text-ink">{m.full_name}</td>
+                  <td className="sticky left-0 bg-surface px-4 py-2.5 font-medium text-ink">{m.full_name}</td>
                   {sameGroupItems.map((s) => (
                     <td key={s.id} className="px-2.5 py-2 text-center">
                       <button type="button" onClick={() => onOpen(s.id)} title="Открыть занятие">
