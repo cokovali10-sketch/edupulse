@@ -292,9 +292,49 @@ function UsersTab({ isSuper }: { isSuper: boolean }) {
           />
         </Card>
       ) : (
-        <Card padded={false}>
-          <div className="table-wrap">
-            <table className="w-full min-w-[900px]">
+        <>
+          <div className="grid gap-3 lg:hidden">
+            {items.map((u) => (
+              <Card key={u.id} className={cn("card-pad", !u.is_active && "opacity-60")}>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <Avatar name={u.full_name} color={u.avatar_color} size={40} />
+                    <div className="min-w-0">
+                      <p className="truncate font-medium">
+                        {u.full_name}
+                        {u.id === me?.user.id ? <span className="ml-1.5 text-[11px] font-normal text-muted">(вы)</span> : null}
+                      </p>
+                      <p className="truncate text-xs text-muted">{u.email}</p>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <button className="btn-icon h-8 w-8" onClick={() => openEdit(u)} aria-label={`Редактировать ${u.full_name}`}>
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                    {u.id !== me?.user.id && u.role !== "SUPER_ADMIN" && (
+                      <button
+                        className={cn("btn-icon h-8 w-8", u.is_active ? "text-muted hover:text-danger" : "text-muted hover:text-success")}
+                        onClick={() => void toggleActive(u)}
+                        aria-label={u.is_active ? `Деактивировать ${u.full_name}` : `Активировать ${u.full_name}`}
+                      >
+                        {u.is_active ? <UserX className="h-3.5 w-3.5" /> : <KeyRound className="h-3.5 w-3.5" />}
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <Badge tone={ROLE_TONE[u.role] ?? "muted"}>{ROLE_RU[u.role] ?? u.role}</Badge>
+                  {u.is_active ? <Badge tone="success">Активен</Badge> : <Badge tone="muted">Деактивирован</Badge>}
+                  {u.branch && <span className="text-xs text-muted">{u.branch}</span>}
+                </div>
+              </Card>
+            ))}
+            <Pagination page={data.page} size={data.size} total={data.total} onPage={setPage} />
+          </div>
+
+          <Card className="hidden lg:block" padded={false}>
+            <div className="table-wrap">
+              <table className="w-full min-w-[900px]">
               <thead className="border-b border-line/10">
                 <tr>
                   <th className="th">Пользователь</th>
@@ -342,6 +382,7 @@ function UsersTab({ isSuper }: { isSuper: boolean }) {
             <Pagination page={data.page} size={data.size} total={data.total} onPage={setPage} />
           </div>
         </Card>
+        </>
       )}
 
       <Modal
