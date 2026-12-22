@@ -3,7 +3,7 @@ import "./globals.css";
 import { Providers } from "@/components/providers";
 
 export const metadata: Metadata = {
-  title: { default: "EduPulse 6.0 — Spatial EdTech OS", template: "%s · EduPulse" },
+  title: { default: "EduPulse — Intelligent Learning Ecosystem", template: "%s · EduPulse" },
   description:
     "EduPulse — премиальная образовательная платформа нового поколения: посещаемость, геймификация XP, портфолио, аналитика, Telegram-бот и AI-помощник.",
   applicationName: "EduPulse",
@@ -23,7 +23,7 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-const themeScript = `(function(){try{document.documentElement.dataset.concept='cosmic';var t=localStorage.getItem('edupulse-theme');document.documentElement.dataset.theme=(t==='light'?'light':'dark');}catch(e){document.documentElement.dataset.theme='dark';document.documentElement.dataset.concept='cosmic';}})();`;
+const themeScript = `(function(){try{document.documentElement.dataset.concept='obsidian';var t=localStorage.getItem('edupulse-theme');document.documentElement.dataset.theme=(t==='light'?'light':'dark');}catch(e){document.documentElement.dataset.theme='dark';document.documentElement.dataset.concept='obsidian';}})();`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

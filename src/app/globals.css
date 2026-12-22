@@ -2,35 +2,36 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ── CONCEPT A — OBSIDIAN AURORA (Default Dark) ── */
+/* ── CONCEPT A — OBSIDIAN INTELLIGENCE (Default Dark) ── */
 :root,
 [data-theme="dark"],
+[data-theme="dark"][data-concept="obsidian"],
 [data-theme="dark"][data-concept="aurora"] {
-  --c-bg: 8 10 16;
-  --c-bg-alt: 12 16 26;
-  --c-sidebar: 10 13 22;
-  --c-surface: 16 21 35;
-  --c-elevated: 23 29 43;
-  --c-border: 42 50 74;
-  --c-line: 42 50 74;
-  --c-text: 244 245 252;
-  --c-text-2: 168 176 198;
-  --c-muted: 146 155 176;
-  --c-primary: 136 117 255;
+  --c-bg: 11 13 18;
+  --c-bg-alt: 15 18 25;
+  --c-sidebar: 13 16 23;
+  --c-surface: 17 20 28;
+  --c-elevated: 24 28 39;
+  --c-border: 36 42 56;
+  --c-line: 36 42 56;
+  --c-text: 244 246 250;
+  --c-text-2: 163 173 194;
+  --c-muted: 120 132 156;
+  --c-primary: 99 102 241;
   --c-on-primary: 255 255 255;
-  --c-secondary: 101 221 242;
-  --c-accent: 167 217 255;
-  --c-coral: 251 113 133;
-  --c-gold: 251 191 36;
-  --c-sky: 167 217 255;
-  --c-success: 52 211 153;
-  --c-warning: 251 191 36;
-  --c-danger: 251 113 133;
-  --glass-top: rgba(25, 32, 52, 0.62);
-  --glass-bottom: rgba(12, 16, 28, 0.56);
-  --glass-rim: rgba(167, 217, 255, 0.13);
-  --glass-specular: rgba(244, 245, 252, 0.14);
-  --grid-line: 167 217 255;
+  --c-secondary: 14 165 233;
+  --c-accent: 56 189 248;
+  --c-coral: 244 63 94;
+  --c-gold: 245 158 11;
+  --c-sky: 56 189 248;
+  --c-success: 16 185 129;
+  --c-warning: 245 158 11;
+  --c-danger: 244 63 94;
+  --glass-top: rgba(20, 24, 34, 0.86);
+  --glass-bottom: rgba(14, 17, 25, 0.82);
+  --glass-rim: rgba(148, 163, 184, 0.12);
+  --glass-specular: rgba(244, 246, 250, 0.08);
+  --grid-line: 148 163 184;
   color-scheme: dark;
 }
 
