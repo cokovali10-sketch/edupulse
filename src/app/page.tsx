@@ -32,7 +32,7 @@ import { useI18n, useTheme } from "@/components/providers";
 import { EduPulseLogo } from "@/components/brand-logo";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { ScrollProgressBar, ScrollReveal } from "@/components/motion";
-import { CosmicScrollDynamic } from "@/components/three/cosmic-scroll-dynamic";
+import { CitadelScrollDynamic } from "@/components/three/citadel-scroll-dynamic";
 import { ProgressRing } from "@/components/ui";
 import { isSoundEnabled, playGlassTap, playTransitionChime, setSoundEnabled } from "@/lib/sound";
 
@@ -102,7 +102,7 @@ export default function LandingPage() {
     <div className="relative min-h-screen overflow-x-hidden bg-bg text-ink">
       <ScrollProgressBar />
       {/* Single Fixed 3D Scroll Journey Canvas */}
-      <CosmicScrollDynamic />
+      <CitadelScrollDynamic />
       <div className="mesh pointer-events-none fixed inset-0 z-0 opacity-70" />
 
       {/* Floating Glass Navigation */}
