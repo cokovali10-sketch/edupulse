@@ -254,7 +254,7 @@ export default function StudentsPage() {
       ) : (
         <>
           {/* Mobile cards */}
-          <div className="grid gap-3 md:hidden">
+          <div className="grid gap-3 lg:hidden">
             {data.items.map((s) => (
               <Link key={s.id} href={`/students/${s.id}`} className={cn("card card-pad block", !s.is_active && "opacity-60")}>
                 <div className="flex items-center gap-3">
@@ -275,7 +275,7 @@ export default function StudentsPage() {
           </div>
 
           {/* Desktop table */}
-          <Card className="hidden md:block" padded={false}>
+          <Card className="hidden lg:block" padded={false}>
             <div className="table-wrap">
               <table className="w-full min-w-[860px]">
                 <thead className="border-b border-line/10">
