@@ -252,7 +252,7 @@ export function CitadelScrollScene() {
     return (
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 -z-10 bg-gradient-to-b from-bg via-bg-alt to-bg opacity-90"
+        className="pointer-events-none fixed inset-0 z-[1] bg-gradient-to-b from-bg via-bg-alt to-bg opacity-90"
       />
     );
   }
@@ -261,7 +261,7 @@ export function CitadelScrollScene() {
     <div
       ref={hostRef}
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
+      className="pointer-events-none fixed inset-0 z-[1] overflow-hidden"
     />
   );
 }

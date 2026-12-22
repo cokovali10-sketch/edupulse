@@ -32,7 +32,7 @@ import { useI18n, useTheme } from "@/components/providers";
 import { EduPulseLogo } from "@/components/brand-logo";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { ScrollProgressBar, ScrollReveal } from "@/components/motion";
-import { CitadelScrollDynamic } from "@/components/three/citadel-scroll-dynamic";
+import { CosmicScrollDynamic } from "@/components/three/cosmic-scroll-dynamic";
 import { ProgressRing } from "@/components/ui";
 import { isSoundEnabled, playGlassTap, playTransitionChime, setSoundEnabled } from "@/lib/sound";
 
@@ -102,7 +102,7 @@ export default function LandingPage() {
     <div className="relative min-h-screen overflow-x-hidden bg-bg text-ink">
       <ScrollProgressBar />
       {/* Single Fixed 3D Scroll Journey Canvas */}
-      <CitadelScrollDynamic />
+      <CosmicScrollDynamic />
       <div className="mesh pointer-events-none fixed inset-0 z-0 opacity-70" />
 
       {/* Floating Glass Navigation */}
@@ -533,11 +533,11 @@ export default function LandingPage() {
         {/* 14. FINAL COSMIC CTA */}
         <section className="mx-auto max-w-7xl px-4 pb-24 pt-10 sm:px-6 lg:px-8">
           <ScrollReveal>
-            <div className="surface-crystal flex flex-col items-center justify-between gap-6 rounded-xl2 p-8 text-center lg:flex-row lg:text-left">
+            <div className="flex flex-col items-center justify-between gap-6 rounded-xl2 border border-border bg-surface/90 p-8 text-center shadow-soft backdrop-blur-xl lg:flex-row lg:text-left">
               <div>
                 <p className="eyebrow text-primary">14 · Final Cosmic CTA</p>
                 <h2 className="mt-2 font-display text-2xl font-semibold sm:text-3xl">
-                  {locale === "kz" ? "EduPulse 13.0-ге кіруге дайынсыз ба?" : locale === "en" ? "Ready to enter EduPulse 13.0?" : "Готовы войти в EduPulse 13.0?"}
+                  {locale === "kz" ? "EduPulse 16.0-ге кіруге дайынсыз ба?" : locale === "en" ? "Ready to enter EduPulse 16.0?" : "Готовы войти в EduPulse 16.0?"}
                 </h2>
                 <p className="mt-2 text-sm text-ink-2">
                   {locale === "kz"
