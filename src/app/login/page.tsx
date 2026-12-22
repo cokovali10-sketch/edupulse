@@ -172,7 +172,15 @@ function LoginInner() {
             <div className="glass-floating rounded-xl2 card-pad border-border/90">
               <p className="eyebrow text-primary">{t("login_eyebrow")}</p>
               <h2 className="mt-1 font-display text-2xl font-semibold tracking-[-0.02em] sm:text-3xl">{t("login_title")}</h2>
-              <p className="mt-1 text-sm text-ink-2">{t("login_sub")}</p>
+              <p className="mt-1 text-sm text-ink-2">
+                {process.env.NEXT_PUBLIC_ENABLE_DEMO !== "false"
+                  ? t("login_sub")
+                  : locale === "kz"
+                  ? "Есептік жазбаңыздың деректерін енгізіңіз."
+                  : locale === "en"
+                  ? "Enter your account credentials to continue."
+                  : "Введите данные вашей учётной записи для входа."}
+              </p>
 
               <form
                 onSubmit={(e) => {

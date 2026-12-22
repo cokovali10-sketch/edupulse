@@ -317,7 +317,7 @@ export default function HomePage() {
                   href="/login"
                   className="inline-flex h-12 items-center gap-2 rounded-xl bg-primary px-6 text-sm font-semibold text-on-primary shadow-glow transition hover:-translate-y-0.5 hover:opacity-95"
                 >
-                  <span>{loc === "kz" ? "Демо-режимді ашу" : loc === "en" ? "Open Workspace" : "Открыть платформу"}</span>
+                  <span>{loc === "kz" ? "Платформаны ашу" : loc === "en" ? "Open Workspace" : "Открыть платформу"}</span>
                   <ArrowRight className="h-4 w-4" />
                 </Link>
                 <a
