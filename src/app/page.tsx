@@ -30,36 +30,6 @@ import { LocaleSwitcher } from "@/components/locale-switcher";
 import { ScrollProgressBar, ScrollReveal } from "@/components/motion";
 import { CosmicScrollDynamic } from "@/components/three/cosmic-scroll-dynamic";
 
-const HERO_TABS = [
-  {
-    id: "telemetry",
-    label: "Telemetry",
-    rows: [
-      { k: "Workspace Roles", v: "05 Active" },
-      { k: "Localization", v: "RU · KZ · EN" },
-      { k: "Timezone", v: "Asia/Almaty" },
-    ],
-  },
-  {
-    id: "xp",
-    label: "XP Engine",
-    rows: [
-      { k: "Attendance Sync", v: "+25 XP / class" },
-      { k: "Assignment Review", v: "Up to +100 XP" },
-      { k: "Streak Bonus", v: "Real-time" },
-    ],
-  },
-  {
-    id: "ai",
-    label: "AI + Bot",
-    rows: [
-      { k: "AI Mentor", v: "Context-aware" },
-      { k: "Telegram Bot", v: "@EdupulseAiBot" },
-      { k: "Exports", v: "XLSX / CSV" },
-    ],
-  },
-] as const;
-
 const FLOW_STEPS = [
   {
     step: "01",
@@ -227,12 +197,10 @@ const ROLES = [
 export default function HomePage() {
   const { locale } = useI18n();
   const { theme, toggle } = useTheme();
-  const [heroTab, setHeroTab] = useState<(typeof HERO_TABS)[number]["id"]>("telemetry");
   const [flowIdx, setFlowIdx] = useState(0);
   const [activeRole, setActiveRole] = useState<(typeof ROLES)[number]["id"]>("STUDENT");
 
   const loc = locale === "kz" || locale === "en" ? locale : "ru";
-  const currentHeroTab = HERO_TABS.find((t) => t.id === heroTab) ?? HERO_TABS[0];
   const currentFlow = FLOW_STEPS[flowIdx] ?? FLOW_STEPS[0];
   const currentRole = ROLES.find((r) => r.id === activeRole) ?? ROLES[0];
 
@@ -359,51 +327,6 @@ export default function HomePage() {
                   <span>{loc === "kz" ? "Қалай жұмыс істейді" : loc === "en" ? "See How It Works" : "Как это работает"}</span>
                   <ArrowUpRight className="h-4 w-4 text-ink-2" />
                 </a>
-              </motion.div>
-            </div>
-
-            {/* Interactive Hero Telemetry Card over 3D Earth */}
-            <div className="lg:col-span-5 lg:flex lg:justify-end">
-              <motion.div
-                initial={{ opacity: 0, scale: 0.96 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ duration: 0.6, delay: 0.28 }}
-                className="w-full max-w-sm rounded-2xl border border-border/80 bg-surface/80 p-4 shadow-soft backdrop-blur-2xl"
-              >
-                <div className="flex items-center justify-between gap-2 border-b border-border/70 pb-3">
-                  <span className="font-mono text-[11px] uppercase tracking-wider text-muted">Spatial Telemetry</span>
-                  <div className="flex gap-1 rounded-lg bg-bg-alt/80 p-0.5">
-                    {HERO_TABS.map((t) => (
-                      <button
-                        key={t.id}
-                        type="button"
-                        onClick={() => setHeroTab(t.id)}
-                        className={`rounded-md px-2 py-1 font-mono text-[10px] font-medium transition ${
-                          heroTab === t.id ? "bg-primary text-on-primary" : "text-ink-2 hover:text-ink"
-                        }`}
-                      >
-                        {t.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <AnimatePresence mode="wait">
-                  <motion.div
-                    key={currentHeroTab.id}
-                    initial={{ opacity: 0, y: 4 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -4 }}
-                    transition={{ duration: 0.18 }}
-                    className="mt-3 space-y-2 text-xs"
-                  >
-                    {currentHeroTab.rows.map((row) => (
-                      <div key={row.k} className="flex items-center justify-between rounded-xl bg-elevated/85 px-3.5 py-2.5">
-                        <span className="text-ink-2">{row.k}</span>
-                        <span className="font-mono font-semibold text-ink">{row.v}</span>
-                      </div>
-                    ))}
-                  </motion.div>
-                </AnimatePresence>
               </motion.div>
             </div>
           </div>
