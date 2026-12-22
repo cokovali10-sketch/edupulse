@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/components/providers";
 import Link from "next/link";
-import { BookOpen, Bot, CalendarDays, ClipboardCheck, Send } from "lucide-react";
+import { BarChart3, BookOpen, Bot, CalendarDays, ClipboardCheck, RefreshCw, Send } from "lucide-react";
 import { api, errMsg } from "@/lib/client";
 import { Button, ErrorState, PageHeader, Skeleton } from "@/components/ui";
 import { AdminDashboardView, type AdminDashData } from "@/components/dashboard/admin-dashboard";
@@ -73,19 +73,43 @@ export default function DashboardPage() {
         }
         actions={
           <div className="flex flex-wrap gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              loading={loading}
+              icon={<RefreshCw className="h-3.5 w-3.5" />}
+              onClick={() => void load(filters)}
+            >
+              {locale === "kz" ? "Жаңарту" : locale === "en" ? "Refresh" : "Обновить"}
+            </Button>
             <Link href="/schedule">
-              <Button variant="secondary" size="sm" icon={<CalendarDays className="h-3.5 w-3.5" />}>Расписание</Button>
+              <Button variant="secondary" size="sm" icon={<CalendarDays className="h-3.5 w-3.5" />}>
+                {locale === "kz" ? "Кесте" : locale === "en" ? "Schedule" : "Расписание"}
+              </Button>
             </Link>
             {(data?.role === "ADMIN" || data?.role === "SUPER_ADMIN" || data?.role === "TEACHER") && (
               <Link href="/attendance">
-                <Button variant="secondary" size="sm" icon={<ClipboardCheck className="h-3.5 w-3.5" />}>Журнал</Button>
+                <Button variant="secondary" size="sm" icon={<ClipboardCheck className="h-3.5 w-3.5" />}>
+                  {locale === "kz" ? "Қатысу" : locale === "en" ? "Attendance" : "Журнал"}
+                </Button>
+              </Link>
+            )}
+            {(data?.role === "ADMIN" || data?.role === "SUPER_ADMIN") && (
+              <Link href="/reports">
+                <Button variant="secondary" size="sm" icon={<BarChart3 className="h-3.5 w-3.5" />}>
+                  {locale === "kz" ? "Есептер" : locale === "en" ? "Reports" : "Отчёты"}
+                </Button>
               </Link>
             )}
             <Link href="/assignments">
-              <Button variant="secondary" size="sm" icon={<BookOpen className="h-3.5 w-3.5" />}>Задания</Button>
+              <Button variant="secondary" size="sm" icon={<BookOpen className="h-3.5 w-3.5" />}>
+                {locale === "kz" ? "Тапсырмалар" : locale === "en" ? "Assignments" : "Задания"}
+              </Button>
             </Link>
             <Link href="/ai">
-              <Button variant="primary" size="sm" icon={<Bot className="h-3.5 w-3.5" />}>AI-помощник</Button>
+              <Button variant="primary" size="sm" icon={<Bot className="h-3.5 w-3.5" />}>
+                {locale === "kz" ? "AI-көмекші" : locale === "en" ? "AI Mentor" : "AI-помощник"}
+              </Button>
             </Link>
             <Link href="/telegram">
               <Button variant="ghost" size="sm" icon={<Send className="h-3.5 w-3.5" />}>Telegram</Button>
