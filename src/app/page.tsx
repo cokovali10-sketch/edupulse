@@ -152,10 +152,15 @@ export default function HomePage() {
       <CosmicScrollDynamic />
 
       {/* Floating Capsule Navigation */}
-      <div className="sticky top-3 z-40 mx-auto max-w-7xl px-3 sm:px-6 lg:px-8">
-        <header className="flex h-14 items-center justify-between gap-2 rounded-2xl border border-border/70 bg-bg/75 px-3 shadow-soft backdrop-blur-2xl sm:h-16 sm:px-5">
+      <div className="sticky top-3 z-40 mx-auto max-w-7xl px-2.5 sm:px-6 lg:px-8">
+        <header className="flex h-14 items-center justify-between gap-1.5 rounded-2xl border border-border/70 bg-bg/75 px-2.5 shadow-soft backdrop-blur-2xl sm:h-16 sm:px-5">
           <Link href="/" className="flex shrink-0 items-center gap-2">
-            <EduPulseLogo />
+            <span className="sm:hidden">
+              <EduPulseLogo variant="compact" />
+            </span>
+            <span className="hidden sm:inline-flex">
+              <EduPulseLogo />
+            </span>
           </Link>
 
           <nav className="hidden items-center gap-6 text-xs font-medium text-ink-2 md:flex">
