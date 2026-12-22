@@ -297,7 +297,7 @@ export function AppShell({
   );
 
   const sidebarBody = (isCompact: boolean, isMobile = false) => (
-    <div className="glass-nav flex h-full flex-col">
+    <div className="flex h-full flex-col border-r border-border/80 bg-sidebar">
       <div className={cn("flex h-16 shrink-0 items-center border-b border-border/80", isCompact ? "justify-center px-2" : "justify-between px-4")}>
         <Link href="/dashboard" className="overflow-hidden">
           <EduPulseLogo variant={isCompact ? "compact" : "full"} subtitle={user.orgName || "Образовательный центр"} />
@@ -451,33 +451,33 @@ export function AppShell({
           ref={topbarRef}
           className="no-print sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-border/80 bg-bg/85 px-4 backdrop-blur-xl sm:px-6"
         >
-          <div className="flex min-w-0 items-center gap-3">
+          <div className="flex min-w-0 flex-1 items-center gap-3 overflow-hidden">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="btn-icon lg:hidden"
+              className="btn-icon shrink-0 lg:hidden"
               aria-label="Открыть меню"
             >
               <Menu className="h-5 w-5" />
             </button>
-            <div className="hidden items-center gap-2 text-xs text-muted sm:flex">
-              <Building2 className="h-3.5 w-3.5 text-accent" />
+            <div className="hidden min-w-0 items-center gap-2 text-xs text-muted sm:flex">
+              <Building2 className="h-3.5 w-3.5 shrink-0 text-accent" />
               <span className="truncate font-medium text-ink">{user.orgName || "EduPulse"}</span>
-              <span className="text-border">/</span>
-              <span className="rounded-md bg-elevated px-2 py-0.5 text-[11px] font-medium text-muted">{ROLE_RU[user.role] || user.role}</span>
+              <span className="hidden text-border xl:inline">/</span>
+              <span className="hidden truncate rounded-md bg-elevated px-2 py-0.5 text-[11px] font-medium text-muted xl:inline-flex">{ROLE_RU[user.role] || user.role}</span>
             </div>
           </div>
 
-          <div className="relative flex items-center gap-1.5 sm:gap-2">
+          <div className="relative flex shrink-0 items-center gap-1.5 sm:gap-2">
             <LocaleSwitcher className="hidden sm:inline-flex" />
             <button
               type="button"
               onClick={() => setCmdOpen(true)}
-              className="surface-solid flex h-9 items-center gap-2 rounded-xl px-2.5 text-xs text-muted transition-colors hover:border-primary/45 hover:text-ink sm:px-3"
+              className="surface-solid flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-2.5 text-xs text-muted transition-colors hover:border-primary/45 hover:text-ink sm:px-3"
               aria-label="Глобальный поиск и команды"
             >
-              <Search className="h-3.5 w-3.5 text-primary" />
-              <span className="hidden md:inline">{t("search_placeholder")}</span>
+              <Search className="h-3.5 w-3.5 shrink-0 text-primary" />
+              <span className="hidden lg:inline">{t("search_placeholder")}</span>
               <span className="kbd hidden sm:inline">Ctrl+K</span>
             </button>
             <button
