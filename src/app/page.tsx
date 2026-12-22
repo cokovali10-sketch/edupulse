@@ -6,29 +6,110 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowRight,
   ArrowUpRight,
-  Award,
   BarChart3,
   Bot,
-  CalendarDays,
   CheckCircle2,
   ClipboardCheck,
   Compass,
+  Flame,
   FolderKanban,
   GraduationCap,
   Layers,
   Moon,
-  Send,
   ShieldCheck,
   Sparkles,
   Sun,
+  Terminal,
   Trophy,
   UserRound,
+  Zap,
 } from "lucide-react";
 import { useI18n, useTheme } from "@/components/providers";
 import { EduPulseLogo } from "@/components/brand-logo";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { ScrollProgressBar, ScrollReveal } from "@/components/motion";
 import { CosmicScrollDynamic } from "@/components/three/cosmic-scroll-dynamic";
+
+const HERO_TABS = [
+  {
+    id: "telemetry",
+    label: "Telemetry",
+    rows: [
+      { k: "Workspace Roles", v: "05 Active" },
+      { k: "Localization", v: "RU · KZ · EN" },
+      { k: "Timezone", v: "Asia/Almaty" },
+    ],
+  },
+  {
+    id: "xp",
+    label: "XP Engine",
+    rows: [
+      { k: "Attendance Sync", v: "+25 XP / class" },
+      { k: "Assignment Review", v: "Up to +100 XP" },
+      { k: "Streak Bonus", v: "Real-time" },
+    ],
+  },
+  {
+    id: "ai",
+    label: "AI + Bot",
+    rows: [
+      { k: "AI Mentor", v: "Context-aware" },
+      { k: "Telegram Bot", v: "@EdupulseAiBot" },
+      { k: "Exports", v: "XLSX / CSV" },
+    ],
+  },
+] as const;
+
+const FLOW_STEPS = [
+  {
+    step: "01",
+    id: "attend",
+    title: { ru: "Посещение", kz: "Қатысу", en: "Attend" },
+    desc: {
+      ru: "Преподаватель отмечает занятие в 1 клик — ученик мгновенно получает XP и уведомление в Telegram.",
+      kz: "Оқытушы сабақты 1 рет басу арқылы белгілейді — оқушы бірден XP алады.",
+      en: "Instructors mark attendance in 1 click — students earn XP and parents get instant Telegram updates.",
+    },
+    xp: "+25 XP",
+    progress: 32,
+  },
+  {
+    step: "02",
+    id: "practice",
+    title: { ru: "Практика", kz: "Тәжірибе", en: "Practice" },
+    desc: {
+      ru: "Задания, интерактивная карта знаний и подсказки AI-наставника ведут от темы к теме.",
+      kz: "Тапсырмалар, білім картасы және AI-көмекші тақырыптан тақырыпқа жетелейді.",
+      en: "Assignments, interactive knowledge maps, and AI mentor guidance keep momentum high.",
+    },
+    xp: "+65 XP",
+    progress: 64,
+  },
+  {
+    step: "03",
+    id: "mastery",
+    title: { ru: "Достижения", kz: "Жетістіктер", en: "Mastery" },
+    desc: {
+      ru: "Уровни, стрики, бейджи редкости и турниры Live Academy закрепляют регулярный прогресс.",
+      kz: "Деңгейлер, стриктер, белгілер және Live Academy турнирлері нәтижені бекітеді.",
+      en: "Levels, streaks, rarity badges, and Live Academy tournaments reward consistency.",
+    },
+    xp: "+120 XP",
+    progress: 88,
+  },
+  {
+    step: "04",
+    id: "showcase",
+    title: { ru: "Портфолио", kz: "Портфолио", en: "Showcase" },
+    desc: {
+      ru: "Лучшие проекты публикуются на персональной витрине /p/slug после модерации центра.",
+      kz: "Үздік жобалар модерациядан кейін /p/slug жеке витринасында жарияланады.",
+      en: "Top projects publish to a verified /p/slug showcase after center moderation.",
+    },
+    xp: "Level Up",
+    progress: 100,
+  },
+] as const;
 
 const ROLES = [
   {
@@ -50,6 +131,7 @@ const ROLES = [
       { k: "Showcase", v: "/p/slug" },
       { k: "Assistant", v: "AI 24/7" },
     ],
+    bars: [58, 72, 64, 88, 94],
     preview: ["Python Core · 67%", "Robotics Lab · 50%", "Streak · 4 days"],
   },
   {
@@ -62,15 +144,16 @@ const ROLES = [
       en: "Zero-friction attendance & grading",
     },
     desc: {
-      ru: "Отметка посещаемости за секунды, проверка заданий с начислением XP и аналитика групп.",
+      ru: "Отметка посещаемости за секунды, проверка заданий с начислением XP и выявление учеников в зоне риска.",
       kz: "Секунд ішінде қатысуды белгілеу, тапсырмаларды тексеру және топтар аналитикасы.",
-      en: "Mark attendance in seconds, grade submissions with XP rewards, and track cohort health.",
+      en: "Mark attendance in seconds, grade submissions with XP rewards, and spot at-risk learners early.",
     },
     metrics: [
       { k: "Attendance", v: "1-click" },
       { k: "Grading", v: "XP + Feedback" },
       { k: "Alerts", v: "At-risk" },
     ],
+    bars: [82, 91, 76, 88, 95],
     preview: ["Today · 4 classes", "Pending review · 4", "8 active cohorts"],
   },
   {
@@ -83,15 +166,16 @@ const ROLES = [
       en: "Clear visibility into progress",
     },
     desc: {
-      ru: "Посещаемость, расписание, выполненные задания и мгновенные уведомления в Telegram.",
+      ru: "Посещаемость, расписание, выполненные задания, отзывы преподавателей и уведомления в Telegram.",
       kz: "Қатысу, сабақ кестесі, тапсырмалар және Telegram арқылы жедел хабарламалар.",
-      en: "Attendance, schedule, assignments, and instant Telegram updates.",
+      en: "Attendance, schedule, assignments, teacher feedback, and instant Telegram updates.",
     },
     metrics: [
       { k: "Telegram", v: "@EdupulseAiBot" },
       { k: "Schedule", v: "Live" },
       { k: "Feedback", v: "Direct" },
     ],
+    bars: [90, 94, 92, 97, 96],
     preview: ["Attendance · 97%", "Teacher reviews", "Upcoming classes"],
   },
   {
@@ -104,15 +188,16 @@ const ROLES = [
       en: "Operations command center",
     },
     desc: {
-      ru: "Управление учениками, группами, курсами, расписанием, посещаемостью и отчётами.",
+      ru: "Управление учениками, группами, курсами, расписанием, посещаемостью и выгрузкой отчётов.",
       kz: "Оқушыларды, топтарды, курстарды, кестені, қатысуды және есептерді басқару.",
-      en: "Manage students, cohorts, courses, schedules, attendance, and exports.",
+      en: "Manage students, cohorts, courses, schedules, attendance, and Excel exports.",
     },
     metrics: [
       { k: "Exports", v: "XLSX / CSV" },
       { k: "RBAC", v: "Scoped" },
       { k: "Schedule", v: "Multi-branch" },
     ],
+    bars: [68, 78, 84, 89, 93],
     preview: ["Students & Groups", "Branch Attendance", "Excel Reports"],
   },
   {
@@ -125,7 +210,7 @@ const ROLES = [
       en: "Multi-tenant platform control",
     },
     desc: {
-      ru: "Управление организациями, системная аналитика, аудит действий и настройки безопасности.",
+      ru: "Управление организациями, системная аналитика, журнал аудита действий и настройки безопасности.",
       kz: "Ұйымдарды басқару, жүйелік аналитика, әрекеттер аудиті және қауіпсіздік.",
       en: "Organization management, system analytics, audit logs, and security controls.",
     },
@@ -134,6 +219,7 @@ const ROLES = [
       { k: "Audit Log", v: "Full" },
       { k: "Security", v: "JWT + RBAC" },
     ],
+    bars: [74, 82, 88, 92, 98],
     preview: ["Organizations", "Global Telemetry", "Security Audit"],
   },
 ] as const;
@@ -141,9 +227,14 @@ const ROLES = [
 export default function HomePage() {
   const { locale } = useI18n();
   const { theme, toggle } = useTheme();
+  const [heroTab, setHeroTab] = useState<(typeof HERO_TABS)[number]["id"]>("telemetry");
+  const [flowIdx, setFlowIdx] = useState(0);
   const [activeRole, setActiveRole] = useState<(typeof ROLES)[number]["id"]>("STUDENT");
-  const currentRole = ROLES.find((r) => r.id === activeRole) ?? ROLES[0];
+
   const loc = locale === "kz" || locale === "en" ? locale : "ru";
+  const currentHeroTab = HERO_TABS.find((t) => t.id === heroTab) ?? HERO_TABS[0];
+  const currentFlow = FLOW_STEPS[flowIdx] ?? FLOW_STEPS[0];
+  const currentRole = ROLES.find((r) => r.id === activeRole) ?? ROLES[0];
 
   return (
     <div className="relative min-h-screen overflow-x-hidden bg-bg text-ink selection:bg-primary/30">
@@ -164,14 +255,14 @@ export default function HomePage() {
           </Link>
 
           <nav className="hidden items-center gap-6 text-xs font-medium text-ink-2 md:flex">
+            <a href="#flow" className="transition hover:text-ink">
+              {loc === "kz" ? "Оқу циклі" : loc === "en" ? "Learning Loop" : "Цикл обучения"}
+            </a>
             <a href="#ecosystem" className="transition hover:text-ink">
               {loc === "kz" ? "Экожүйе" : loc === "en" ? "Ecosystem" : "Экосистема"}
             </a>
             <a href="#architecture" className="transition hover:text-ink">
               {loc === "kz" ? "Модульдер" : loc === "en" ? "Architecture" : "Архитектура"}
-            </a>
-            <a href="#ready" className="transition hover:text-ink">
-              {loc === "kz" ? "Іске қосу" : loc === "en" ? "Access" : "Доступ"}
             </a>
           </nav>
 
@@ -239,7 +330,7 @@ export default function HomePage() {
                 initial={{ opacity: 0, y: 18 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.55, delay: 0.16 }}
-                className="mt-6 max-w-xl rounded-2xl bg-bg/45 p-3 -m-3 text-base leading-relaxed text-ink-2 backdrop-blur-[2px] sm:bg-transparent sm:p-0 sm:m-0 sm:text-lg sm:backdrop-blur-none"
+                className="-m-3 mt-6 max-w-xl rounded-2xl bg-bg/50 p-3 text-base leading-relaxed text-ink-2 backdrop-blur-[2px] sm:m-0 sm:bg-transparent sm:p-0 sm:text-lg sm:backdrop-blur-none"
               >
                 {loc === "kz"
                   ? "Қатысу, XP геймификациясы, білім картасы, портфолио, AI-көмекші және Telegram — бір платформада."
@@ -256,47 +347,63 @@ export default function HomePage() {
               >
                 <Link
                   href="/login"
-                  className="inline-flex h-12 items-center gap-2 rounded-xl bg-primary px-6 text-sm font-semibold text-on-primary shadow-glow transition hover:opacity-95"
+                  className="inline-flex h-12 items-center gap-2 rounded-xl bg-primary px-6 text-sm font-semibold text-on-primary shadow-glow transition hover:-translate-y-0.5 hover:opacity-95"
                 >
                   <span>{loc === "kz" ? "Демо-режимді ашу" : loc === "en" ? "Open Workspace" : "Открыть платформу"}</span>
                   <ArrowRight className="h-4 w-4" />
                 </Link>
                 <a
-                  href="#ecosystem"
+                  href="#flow"
                   className="inline-flex h-12 items-center gap-2 rounded-xl border border-border bg-surface/85 px-5 text-sm font-medium text-ink backdrop-blur-md transition hover:border-primary/50"
                 >
-                  <span>{loc === "kz" ? "Архитектураны көру" : loc === "en" ? "Explore Architecture" : "Смотреть архитектуру"}</span>
+                  <span>{loc === "kz" ? "Қалай жұмыс істейді" : loc === "en" ? "See How It Works" : "Как это работает"}</span>
                   <ArrowUpRight className="h-4 w-4 text-ink-2" />
                 </a>
               </motion.div>
             </div>
 
-            {/* Right Editorial Callout over 3D Earth */}
-            <div className="hidden lg:col-span-5 lg:flex lg:justify-end">
+            {/* Interactive Hero Telemetry Card over 3D Earth */}
+            <div className="lg:col-span-5 lg:flex lg:justify-end">
               <motion.div
                 initial={{ opacity: 0, scale: 0.96 }}
                 animate={{ opacity: 1, scale: 1 }}
-                transition={{ duration: 0.6, delay: 0.3 }}
-                className="w-72 rounded-2xl border border-border/70 bg-surface/75 p-4 backdrop-blur-xl"
+                transition={{ duration: 0.6, delay: 0.28 }}
+                className="w-full max-w-sm rounded-2xl border border-border/80 bg-surface/80 p-4 shadow-soft backdrop-blur-2xl"
               >
-                <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-muted">
-                  <span>Spatial Telemetry</span>
-                  <span className="text-secondary">WebGL</span>
+                <div className="flex items-center justify-between gap-2 border-b border-border/70 pb-3">
+                  <span className="font-mono text-[11px] uppercase tracking-wider text-muted">Spatial Telemetry</span>
+                  <div className="flex gap-1 rounded-lg bg-bg-alt/80 p-0.5">
+                    {HERO_TABS.map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setHeroTab(t.id)}
+                        className={`rounded-md px-2 py-1 font-mono text-[10px] font-medium transition ${
+                          heroTab === t.id ? "bg-primary text-on-primary" : "text-ink-2 hover:text-ink"
+                        }`}
+                      >
+                        {t.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-                <div className="mt-3 space-y-2 text-xs">
-                  <div className="flex items-center justify-between rounded-lg bg-elevated/80 px-3 py-2">
-                    <span className="text-ink-2">Workspace Roles</span>
-                    <span className="font-mono font-semibold text-ink">05</span>
-                  </div>
-                  <div className="flex items-center justify-between rounded-lg bg-elevated/80 px-3 py-2">
-                    <span className="text-ink-2">Localization</span>
-                    <span className="font-mono font-semibold text-ink">RU · KZ · EN</span>
-                  </div>
-                  <div className="flex items-center justify-between rounded-lg bg-elevated/80 px-3 py-2">
-                    <span className="text-ink-2">Timezone</span>
-                    <span className="font-mono font-semibold text-ink">Asia/Almaty</span>
-                  </div>
-                </div>
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={currentHeroTab.id}
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    transition={{ duration: 0.18 }}
+                    className="mt-3 space-y-2 text-xs"
+                  >
+                    {currentHeroTab.rows.map((row) => (
+                      <div key={row.k} className="flex items-center justify-between rounded-xl bg-elevated/85 px-3.5 py-2.5">
+                        <span className="text-ink-2">{row.k}</span>
+                        <span className="font-mono font-semibold text-ink">{row.v}</span>
+                      </div>
+                    ))}
+                  </motion.div>
+                </AnimatePresence>
               </motion.div>
             </div>
           </div>
@@ -317,20 +424,98 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* 02 · INTERACTIVE 5-ROLE WORKSPACE SHOWCASE */}
-        <section id="ecosystem" className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
+        {/* 02 · INTERACTIVE LEARNING LOOP SIMULATOR */}
+        <section id="flow" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
           <ScrollReveal>
-            <div className="mb-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
               <div>
-                <p className="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-primary">02 · Ecosystem</p>
+                <p className="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-secondary">02 · Learning Loop</p>
                 <h2 className="mt-2 font-display text-3xl font-semibold tracking-tight sm:text-4xl">
-                  {loc === "kz" ? "Бес рөл — бір экожүйе" : loc === "en" ? "Five roles, one unified core" : "Пять ролей в едином контуре"}
+                  {loc === "kz" ? "Оқу процесінің интерактивті циклі" : loc === "en" ? "An interactive loop built for momentum" : "Интерактивный цикл прогресса"}
                 </h2>
               </div>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface/80 px-3 py-1 font-mono text-xs text-ink-2">
+                <Zap className="h-3.5 w-3.5 text-warning" />
+                <span>{loc === "kz" ? "Қадамды таңдаңыз" : loc === "en" ? "Click any stage" : "Нажмите на этап"}</span>
+              </span>
+            </div>
+
+            <div className="grid gap-6 rounded-3xl border border-border bg-surface/85 p-5 backdrop-blur-xl lg:grid-cols-12 lg:p-8">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:col-span-7 lg:grid-cols-2">
+                {FLOW_STEPS.map((s, idx) => {
+                  const active = idx === flowIdx;
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => setFlowIdx(idx)}
+                      className={`group rounded-2xl border p-4 text-left transition ${
+                        active
+                          ? "border-primary/60 bg-primary/12 shadow-[inset_0_0_0_1px_rgb(var(--c-primary)/0.25)]"
+                          : "border-border/70 bg-elevated/60 hover:border-border hover:bg-elevated"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between font-mono text-xs">
+                        <span className={active ? "text-primary" : "text-muted"}>{s.step}</span>
+                        <span className="rounded-md bg-bg-alt/80 px-2 py-0.5 text-[11px] text-success">{s.xp}</span>
+                      </div>
+                      <p className="mt-3 font-display text-lg font-semibold text-ink">{s.title[loc]}</p>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-col justify-between rounded-2xl border border-border/80 bg-bg-alt/90 p-6 lg:col-span-5">
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={currentFlow.id}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -6 }}
+                    transition={{ duration: 0.2 }}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono text-xs uppercase tracking-wider text-primary">Stage {currentFlow.step}</span>
+                      <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-success">
+                        <Flame className="h-3.5 w-3.5" />
+                        {currentFlow.xp}
+                      </span>
+                    </div>
+                    <h3 className="mt-3 font-display text-2xl font-semibold text-ink">{currentFlow.title[loc]}</h3>
+                    <p className="mt-2.5 text-sm leading-relaxed text-ink-2">{currentFlow.desc[loc]}</p>
+                  </motion.div>
+                </AnimatePresence>
+
+                <div className="mt-6">
+                  <div className="mb-2 flex items-center justify-between font-mono text-xs text-muted">
+                    <span>Mastery Trajectory</span>
+                    <span className="text-ink">{currentFlow.progress}%</span>
+                  </div>
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-border/60">
+                    <motion.div
+                      className="h-full rounded-full bg-gradient-to-r from-primary to-secondary"
+                      initial={false}
+                      animate={{ width: `${currentFlow.progress}%` }}
+                      transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </ScrollReveal>
+        </section>
+
+        {/* 03 · INTERACTIVE 5-ROLE WORKSPACE SHOWCASE */}
+        <section id="ecosystem" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+          <ScrollReveal>
+            <div className="mb-8">
+              <p className="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-primary">03 · Ecosystem</p>
+              <h2 className="mt-2 font-display text-3xl font-semibold tracking-tight sm:text-4xl">
+                {loc === "kz" ? "Бес рөл — бір экожүйе" : loc === "en" ? "Five roles, one unified core" : "Пять ролей в едином контуре"}
+              </h2>
             </div>
 
             <div className="grid gap-6 rounded-3xl border border-border bg-surface/85 p-4 backdrop-blur-xl sm:p-6 lg:grid-cols-12 lg:p-8">
-              {/* Left Vertical Role Rail */}
               <div className="flex flex-row gap-2 overflow-x-auto pb-2 lg:col-span-4 lg:flex-col lg:overflow-visible lg:pb-0">
                 {ROLES.map((r) => {
                   const Icon = r.icon;
@@ -356,7 +541,6 @@ export default function HomePage() {
                 })}
               </div>
 
-              {/* Right Simulated Workspace Window */}
               <div className="rounded-2xl border border-border/80 bg-bg-alt/90 p-5 sm:p-7 lg:col-span-8">
                 <div className="flex items-center justify-between border-b border-border/70 pb-4">
                   <div className="flex items-center gap-2">
@@ -380,8 +564,24 @@ export default function HomePage() {
                     transition={{ duration: 0.22 }}
                     className="pt-6"
                   >
-                    <h3 className="font-display text-2xl font-semibold text-ink">{currentRole.title[loc]}</h3>
-                    <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-ink-2">{currentRole.desc[loc]}</p>
+                    <div className="grid gap-6 sm:grid-cols-12">
+                      <div className="sm:col-span-8">
+                        <h3 className="font-display text-2xl font-semibold text-ink">{currentRole.title[loc]}</h3>
+                        <p className="mt-2.5 text-sm leading-relaxed text-ink-2">{currentRole.desc[loc]}</p>
+                      </div>
+                      {/* Animated Mini Bar Chart */}
+                      <div className="flex h-20 items-end gap-1.5 rounded-xl border border-border/60 bg-surface/70 p-3 sm:col-span-4">
+                        {currentRole.bars.map((h, i) => (
+                          <motion.div
+                            key={`${currentRole.id}-${i}`}
+                            initial={{ height: 0 }}
+                            animate={{ height: `${h}%` }}
+                            transition={{ duration: 0.35, delay: i * 0.05 }}
+                            className="flex-1 rounded-t-md bg-gradient-to-t from-primary/60 to-secondary"
+                          />
+                        ))}
+                      </div>
+                    </div>
 
                     <div className="mt-6 grid gap-3 sm:grid-cols-3">
                       {currentRole.metrics.map((m) => (
@@ -410,17 +610,16 @@ export default function HomePage() {
           </ScrollReveal>
         </section>
 
-        {/* 03 · ASYMMETRIC BENTO ARCHITECTURE */}
+        {/* 04 · ASYMMETRIC BENTO ARCHITECTURE */}
         <section id="architecture" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
           <ScrollReveal>
-            <p className="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-secondary">03 · Architecture</p>
+            <p className="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-secondary">04 · Architecture</p>
             <h2 className="mt-2 font-display text-3xl font-semibold tracking-tight sm:text-4xl">
               {loc === "kz" ? "Нақты оқу процесіне арналған модульдер" : loc === "en" ? "Built for daily academic operations" : "Модули для ежедневной работы"}
             </h2>
 
             <div className="mt-8 grid gap-4 lg:grid-cols-12">
-              {/* Wide Feature 1 */}
-              <div className="group rounded-2xl border border-border bg-surface/85 p-6 backdrop-blur-xl transition hover:border-primary/50 lg:col-span-7">
+              <div className="group rounded-2xl border border-border bg-surface/85 p-6 backdrop-blur-xl transition hover:-translate-y-0.5 hover:border-primary/50 lg:col-span-7">
                 <div className="flex items-center justify-between">
                   <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-elevated text-primary">
                     <Compass className="h-5 w-5" />
@@ -449,8 +648,7 @@ export default function HomePage() {
                 </div>
               </div>
 
-              {/* Feature 2: AI + Telegram */}
-              <div className="group rounded-2xl border border-border bg-surface/85 p-6 backdrop-blur-xl transition hover:border-secondary/50 lg:col-span-5">
+              <div className="group rounded-2xl border border-border bg-surface/85 p-6 backdrop-blur-xl transition hover:-translate-y-0.5 hover:border-secondary/50 lg:col-span-5">
                 <div className="flex items-center justify-between">
                   <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-elevated text-secondary">
                     <Bot className="h-5 w-5" />
@@ -468,12 +666,14 @@ export default function HomePage() {
                     : "Контекстный AI-помощник для учеников и преподавателей + уведомления @EdupulseAiBot."}
                 </p>
                 <div className="mt-5 space-y-2 rounded-xl border border-border/70 bg-bg-alt/80 p-3 font-mono text-xs">
-                  <div className="text-muted">&gt; @EdupulseAiBot: Attendance marked (97%)</div>
+                  <div className="flex items-center gap-2 text-muted">
+                    <Terminal className="h-3.5 w-3.5 text-secondary" />
+                    <span>@EdupulseAiBot: Attendance marked (97%)</span>
+                  </div>
                   <div className="text-secondary">&gt; AI Mentor: Next recommended module ready</div>
                 </div>
               </div>
 
-              {/* 4 Compact Modules */}
               {[
                 {
                   icon: ClipboardCheck,
@@ -520,7 +720,7 @@ export default function HomePage() {
                 return (
                   <div
                     key={f.title}
-                    className="group rounded-2xl border border-border bg-surface/85 p-5 backdrop-blur-xl transition hover:border-primary/50 lg:col-span-3"
+                    className="group rounded-2xl border border-border bg-surface/85 p-5 backdrop-blur-xl transition hover:-translate-y-0.5 hover:border-primary/50 lg:col-span-3"
                   >
                     <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-elevated text-primary transition group-hover:scale-105">
                       <Icon className="h-4 w-4" />
@@ -534,12 +734,12 @@ export default function HomePage() {
           </ScrollReveal>
         </section>
 
-        {/* 04 · FINAL STATEMENT & FOOTER */}
+        {/* 05 · FINAL STATEMENT & FOOTER */}
         <section id="ready" className="mx-auto max-w-7xl px-4 pb-16 pt-10 sm:px-6 lg:px-8">
           <ScrollReveal>
             <div className="flex flex-col items-start justify-between gap-6 rounded-3xl border border-border bg-surface/92 p-8 shadow-soft backdrop-blur-2xl lg:flex-row lg:items-center lg:p-10">
               <div>
-                <p className="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-primary">04 · Ready</p>
+                <p className="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-primary">05 · Ready</p>
                 <h2 className="mt-2 font-display text-2xl font-semibold sm:text-4xl">
                   {loc === "kz" ? "EduPulse-ке кіруге дайынсыз ба?" : loc === "en" ? "Ready to explore EduPulse?" : "Готовы перейти в рабочее пространство?"}
                 </h2>
@@ -553,7 +753,7 @@ export default function HomePage() {
               </div>
               <Link
                 href="/login"
-                className="inline-flex h-12 shrink-0 items-center gap-2 rounded-xl bg-primary px-7 text-sm font-semibold text-on-primary shadow-glow transition hover:opacity-95"
+                className="inline-flex h-12 shrink-0 items-center gap-2 rounded-xl bg-primary px-7 text-sm font-semibold text-on-primary shadow-glow transition hover:-translate-y-0.5 hover:opacity-95"
               >
                 <span>{loc === "kz" ? "Кіру" : loc === "en" ? "Sign in" : "Войти в систему"}</span>
                 <ArrowRight className="h-4 w-4" />
@@ -568,6 +768,7 @@ export default function HomePage() {
             </div>
             <div className="flex items-center gap-4">
               <Link href="/login" className="hover:text-ink">Login</Link>
+              <a href="#flow" className="hover:text-ink">Learning Loop</a>
               <a href="#ecosystem" className="hover:text-ink">Ecosystem</a>
               <a href="#architecture" className="hover:text-ink">Architecture</a>
             </div>
