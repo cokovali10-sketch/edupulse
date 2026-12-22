@@ -65,9 +65,6 @@ export function EduPulseLogo({
         <div className="min-w-0 leading-tight">
           <div className="flex items-center gap-2 font-display font-semibold tracking-[-0.025em] text-ink">
             <span className={variant === "hero" ? "text-xl" : "text-[15px]"}>EduPulse</span>
-            <span className="rounded-md border border-primary/35 bg-primary/15 px-1.5 py-0.5 font-mono text-[9px] font-semibold tracking-wider text-primary">
-              6.0
-            </span>
           </div>
           {subtitle && <div className="truncate text-[11px] text-ink-2">{subtitle}</div>}
         </div>

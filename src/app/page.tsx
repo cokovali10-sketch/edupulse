@@ -146,23 +146,23 @@ export default function HomePage() {
 
       {/* Top Navigation */}
       <header className="sticky top-0 z-40 border-b border-border/60 bg-bg/75 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-          <Link href="/" className="flex items-center gap-2.5">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 lg:px-8">
+          <Link href="/" className="flex shrink-0 items-center gap-2">
             <EduPulseLogo />
           </Link>
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
             <LocaleSwitcher />
             <button
               type="button"
               onClick={toggle}
               aria-label="Toggle theme"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border/80 bg-surface/80 text-ink-2 transition hover:border-primary/50 hover:text-ink"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border/80 bg-surface/80 text-ink-2 transition hover:border-primary/50 hover:text-ink"
             >
               {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
             <Link
               href="/login"
-              className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-on-primary transition hover:opacity-90"
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-primary px-3 text-xs font-medium text-on-primary transition hover:opacity-90 sm:px-4 sm:text-sm"
             >
               <span>{loc === "kz" ? "Кіру" : loc === "en" ? "Sign in" : "Войти"}</span>
               <ArrowRight className="h-3.5 w-3.5" />
@@ -318,12 +318,66 @@ export default function HomePage() {
             </h2>
             <div className="mt-8 grid gap-4 md:grid-cols-3">
               {[
-                { icon: ClipboardCheck, title: "Attendance & Schedule", desc: "Посещаемость, расписание и автоматическое начисление XP за присутствие." },
-                { icon: Compass, title: "Knowledge Map & Courses", desc: "Интерактивная карта знаний, модули, уроки и задания с проверкой." },
-                { icon: Trophy, title: "XP, Achievements & Academy", desc: "Геймификация прогресса, достижения, лидерборд и турниры." },
-                { icon: FolderKanban, title: "Public Portfolio", desc: "Персональные страницы проектов учеников /p/slug с модерацией." },
-                { icon: Bot, title: "AI Mentor", desc: "Контекстный AI-помощник для учеников и преподавателей." },
-                { icon: BarChart3, title: "Analytics & Telegram", desc: "Отчёты, экспорт в Excel и уведомления через @EdupulseAiBot." },
+                {
+                  icon: ClipboardCheck,
+                  title: loc === "kz" ? "Қатысу және кесте" : loc === "en" ? "Attendance & Schedule" : "Посещаемость и расписание",
+                  desc:
+                    loc === "kz"
+                      ? "Қатысуды белгілеу, сабақ кестесі және автоматты XP есептеу."
+                      : loc === "en"
+                      ? "One-click attendance, live schedules, and automatic XP rewards."
+                      : "Посещаемость, расписание и автоматическое начисление XP за присутствие.",
+                },
+                {
+                  icon: Compass,
+                  title: loc === "kz" ? "Білім картасы және курстар" : loc === "en" ? "Knowledge Map & Courses" : "Карта знаний и курсы",
+                  desc:
+                    loc === "kz"
+                      ? "Интерактивті білім картасы, модульдер, сабақтар және тапсырмалар."
+                      : loc === "en"
+                      ? "Interactive knowledge map, structured modules, lessons, and graded assignments."
+                      : "Интерактивная карта знаний, модули, уроки и задания с проверкой.",
+                },
+                {
+                  icon: Trophy,
+                  title: loc === "kz" ? "XP, жетістіктер және Academy" : loc === "en" ? "XP, Achievements & Academy" : "XP, достижения и Academy",
+                  desc:
+                    loc === "kz"
+                      ? "Прогресс геймификациясы, жетістіктер, рейтинг және турнирлер."
+                      : loc === "en"
+                      ? "Progress gamification, badges, leaderboards, and Live Academy tournaments."
+                      : "Геймификация прогресса, достижения, лидерборд и турниры.",
+                },
+                {
+                  icon: FolderKanban,
+                  title: loc === "kz" ? "Ашық портфолио" : loc === "en" ? "Public Portfolio" : "Публичное портфолио",
+                  desc:
+                    loc === "kz"
+                      ? "Модерациясы бар оқушылардың /p/slug жеке жоба беттері."
+                      : loc === "en"
+                      ? "Student project showcases at /p/slug with built-in moderation."
+                      : "Персональные страницы проектов учеников /p/slug с модерацией.",
+                },
+                {
+                  icon: Bot,
+                  title: loc === "kz" ? "AI-көмекші" : loc === "en" ? "AI Mentor" : "AI-наставник",
+                  desc:
+                    loc === "kz"
+                      ? "Оқушылар мен оқытушыларға арналған контекстік AI-көмекші."
+                      : loc === "en"
+                      ? "Context-aware AI assistant tailored for students and instructors."
+                      : "Контекстный AI-помощник для учеников и преподавателей.",
+                },
+                {
+                  icon: BarChart3,
+                  title: loc === "kz" ? "Аналитика және Telegram" : loc === "en" ? "Analytics & Telegram" : "Аналитика и Telegram",
+                  desc:
+                    loc === "kz"
+                      ? "Есептер, Excel экспорты және @EdupulseAiBot арқылы хабарламалар."
+                      : loc === "en"
+                      ? "Cohort reports, Excel exports, and instant notifications via @EdupulseAiBot."
+                      : "Отчёты, экспорт в Excel и уведомления через @EdupulseAiBot.",
+                },
               ].map((f) => {
                 const Icon = f.icon;
                 return (
