@@ -282,6 +282,64 @@ body {
     -webkit-backdrop-filter: blur(28px);
   }
 
+  /* 6-Tier Premium Glass Material System (EduPulse 18.0) */
+  .glass-deep {
+    background: linear-gradient(165deg, rgba(16, 20, 32, 0.88), rgba(10, 13, 20, 0.94));
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 24px 56px -24px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(20px) saturate(140%);
+    -webkit-backdrop-filter: blur(20px) saturate(140%);
+  }
+  .glass-crystal {
+    background: linear-gradient(145deg, rgba(36, 44, 68, 0.56), rgba(16, 20, 34, 0.66));
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 16px 42px -18px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    backdrop-filter: blur(18px) saturate(175%);
+    -webkit-backdrop-filter: blur(18px) saturate(175%);
+  }
+  .glass-frosted {
+    background: rgb(var(--c-sidebar) / 0.84);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    backdrop-filter: blur(16px) saturate(150%);
+    -webkit-backdrop-filter: blur(16px) saturate(150%);
+  }
+  .glass-liquid {
+    background:
+      radial-gradient(120% 90% at 15% 0%, rgb(var(--c-primary) / 0.18), transparent 55%),
+      linear-gradient(145deg, rgba(34, 42, 66, 0.72), rgba(18, 22, 36, 0.78));
+    border: 1px solid rgb(var(--c-primary) / 0.32);
+    box-shadow: 0 20px 50px -20px rgb(var(--c-primary) / 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    backdrop-filter: blur(22px) saturate(185%);
+    -webkit-backdrop-filter: blur(22px) saturate(185%);
+  }
+  .glass-ambient {
+    background: radial-gradient(100% 80% at 50% 0%, rgb(var(--c-secondary) / 0.08), transparent 70%);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+  }
+  .glass-layer {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+  }
+  [data-theme="light"] .glass-deep {
+    background: rgba(255, 255, 255, 0.88);
+    border-color: rgba(15, 23, 42, 0.1);
+  }
+  [data-theme="light"] .glass-crystal {
+    background: rgba(255, 255, 255, 0.78);
+    border-color: rgba(15, 23, 42, 0.12);
+    box-shadow: 0 14px 34px -16px rgba(15, 23, 42, 0.12), inset 0 1px 0 #ffffff;
+  }
+  [data-theme="light"] .glass-liquid {
+    background:
+      radial-gradient(120% 90% at 15% 0%, rgb(var(--c-primary) / 0.1), transparent 55%),
+      rgba(255, 255, 255, 0.88);
+    border-color: rgb(var(--c-primary) / 0.28);
+  }
+  [data-theme="light"] .glass-layer {
+    background: rgba(15, 23, 42, 0.025);
+    border-color: rgba(15, 23, 42, 0.08);
+  }
+
   /* 7. Data Panel & Metallic Accent */
   .glass-data {
     background:
