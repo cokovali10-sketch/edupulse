@@ -212,7 +212,7 @@ export default function HomePage() {
 
       {/* Floating Capsule Navigation */}
       <div className="sticky top-3 z-40 mx-auto max-w-7xl px-2.5 sm:px-6 lg:px-8">
-        <header className="flex h-14 items-center justify-between gap-1.5 rounded-2xl border border-border/70 bg-bg/75 px-2.5 shadow-soft backdrop-blur-2xl sm:h-16 sm:px-5">
+        <header className="glass-liquid flex h-14 items-center justify-between gap-1.5 rounded-2xl px-2.5 sm:h-16 sm:px-5">
           <Link href="/" className="flex shrink-0 items-center gap-2">
             <span className="sm:hidden">
               <EduPulseLogo variant="compact" />
@@ -277,7 +277,7 @@ export default function HomePage() {
                 initial={{ opacity: 0, y: 18 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.55, delay: 0.08 }}
-                className="mt-6 font-display text-4xl font-semibold tracking-[-0.03em] text-ink sm:text-6xl lg:text-[4.5rem] lg:leading-[1.02]"
+                className="-m-3 mt-6 rounded-2xl bg-bg/75 p-3 font-display text-4xl font-semibold tracking-[-0.03em] text-ink backdrop-blur-sm sm:m-0 sm:mt-6 sm:bg-transparent sm:p-0 sm:text-6xl sm:backdrop-blur-none lg:text-[4.5rem] lg:leading-[1.02]"
               >
                 {loc === "kz" ? (
                   <>
@@ -298,7 +298,7 @@ export default function HomePage() {
                 initial={{ opacity: 0, y: 18 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.55, delay: 0.16 }}
-                className="-m-3 mt-6 max-w-xl rounded-2xl bg-bg/50 p-3 text-base leading-relaxed text-ink-2 backdrop-blur-[2px] sm:m-0 sm:bg-transparent sm:p-0 sm:text-lg sm:backdrop-blur-none"
+                className="-m-3 mt-6 max-w-xl rounded-2xl bg-bg/75 p-3 text-base leading-relaxed text-ink-2 backdrop-blur-sm sm:m-0 sm:bg-transparent sm:p-0 sm:text-lg sm:backdrop-blur-none"
               >
                 {loc === "kz"
                   ? "Қатысу, XP геймификациясы, білім картасы, портфолио, AI-көмекші және Telegram — бір платформада."
@@ -363,7 +363,7 @@ export default function HomePage() {
               </span>
             </div>
 
-            <div className="grid gap-6 rounded-3xl border border-border bg-surface/85 p-5 backdrop-blur-xl lg:grid-cols-12 lg:p-8">
+            <div className="glass-crystal grid gap-6 rounded-3xl p-5 lg:grid-cols-12 lg:p-8">
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:col-span-7 lg:grid-cols-2">
                 {FLOW_STEPS.map((s, idx) => {
                   const active = idx === flowIdx;
@@ -438,7 +438,7 @@ export default function HomePage() {
               </h2>
             </div>
 
-            <div className="grid gap-6 rounded-3xl border border-border bg-surface/85 p-4 backdrop-blur-xl sm:p-6 lg:grid-cols-12 lg:p-8">
+            <div className="glass-crystal grid gap-6 rounded-3xl p-4 sm:p-6 lg:grid-cols-12 lg:p-8">
               <div className="flex flex-row gap-2 overflow-x-auto pb-2 lg:col-span-4 lg:flex-col lg:overflow-visible lg:pb-0">
                 {ROLES.map((r) => {
                   const Icon = r.icon;
@@ -508,7 +508,7 @@ export default function HomePage() {
 
                     <div className="mt-6 grid gap-3 sm:grid-cols-3">
                       {currentRole.metrics.map((m) => (
-                        <div key={m.k} className="rounded-xl border border-border/70 bg-surface/80 p-3.5">
+                        <div key={m.k} className="glass-layer rounded-xl p-3.5">
                           <p className="text-[11px] font-medium uppercase tracking-wider text-muted">{m.k}</p>
                           <p className="mt-1 font-mono text-sm font-semibold text-ink">{m.v}</p>
                         </div>
@@ -542,7 +542,7 @@ export default function HomePage() {
             </h2>
 
             <div className="mt-8 grid gap-4 lg:grid-cols-12">
-              <div className="group rounded-2xl border border-border bg-surface/85 p-6 backdrop-blur-xl transition hover:-translate-y-0.5 hover:border-primary/50 lg:col-span-7">
+              <div className="glass-ambient group rounded-2xl p-6 backdrop-blur-xl transition hover:-translate-y-0.5 hover:border-primary/50 lg:col-span-7">
                 <div className="flex items-center justify-between">
                   <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-elevated text-primary">
                     <Compass className="h-5 w-5" />
@@ -660,7 +660,7 @@ export default function HomePage() {
         {/* 05 · FINAL STATEMENT & FOOTER */}
         <section id="ready" className="mx-auto max-w-7xl px-4 pb-16 pt-10 sm:px-6 lg:px-8">
           <ScrollReveal>
-            <div className="flex flex-col items-start justify-between gap-6 rounded-3xl border border-border bg-surface/92 p-8 shadow-soft backdrop-blur-2xl lg:flex-row lg:items-center lg:p-10">
+            <div className="glass-liquid flex flex-col items-start justify-between gap-6 rounded-3xl p-8 lg:flex-row lg:items-center lg:p-10">
               <div>
                 <p className="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-primary">05 · Ready</p>
                 <h2 className="mt-2 font-display text-2xl font-semibold sm:text-4xl">

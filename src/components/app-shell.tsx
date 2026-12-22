@@ -297,7 +297,7 @@ export function AppShell({
   );
 
   const sidebarBody = (isCompact: boolean, isMobile = false) => (
-    <div className="flex h-full flex-col border-r border-border/80 bg-sidebar">
+    <div className="glass-frosted flex h-full flex-col border-r border-border/80">
       <div className={cn("flex h-16 shrink-0 items-center border-b border-border/80", isCompact ? "justify-center px-2" : "justify-between px-4")}>
         <Link href="/dashboard" className="overflow-hidden">
           <EduPulseLogo variant={isCompact ? "compact" : "full"} subtitle={user.orgName || "Образовательный центр"} />
@@ -449,7 +449,7 @@ export function AppShell({
       <div className={cn("flex min-h-screen flex-col transition-[padding] duration-200", collapsed ? "lg:pl-[74px]" : "lg:pl-[260px]")}>
         <header
           ref={topbarRef}
-          className="no-print sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-border/80 bg-bg/85 px-4 backdrop-blur-xl sm:px-6"
+          className="no-print glass-frosted sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-border/80 px-4 sm:px-6"
         >
           <div className="flex min-w-0 flex-1 items-center gap-3 overflow-hidden">
             <button

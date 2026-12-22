@@ -80,16 +80,18 @@ export function Card({
   ...rest
 }: React.HTMLAttributes<HTMLDivElement> & {
   padded?: boolean;
-  variant?: "panel" | "elevated" | "floating" | "data";
+  variant?: "panel" | "elevated" | "floating" | "data" | "deep" | "crystal" | "liquid" | "ambient";
 }) {
   const glassCls =
-    variant === "elevated"
-      ? "glass-elevated rounded-xl2"
-      : variant === "floating"
-        ? "glass-floating rounded-xl2"
-        : variant === "data"
-          ? "glass-data rounded-xl2"
-          : "card";
+    variant === "elevated" || variant === "crystal"
+      ? "glass-crystal rounded-xl2"
+      : variant === "floating" || variant === "liquid"
+        ? "glass-liquid rounded-xl2"
+        : variant === "data" || variant === "deep"
+          ? "glass-deep rounded-xl2"
+          : variant === "ambient"
+            ? "glass-ambient rounded-xl2"
+            : "card";
   return (
     <div className={cn(glassCls, padded && "card-pad", className)} {...rest}>
       {children}
