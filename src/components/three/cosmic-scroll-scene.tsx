@@ -80,8 +80,8 @@ export function CosmicScrollScene() {
     sun.position.set(5, 2.5, 4);
     scene.add(sun);
 
-    // Subtle cosmic violet rim light on the dark side
-    const rim = new THREE.DirectionalLight(0xa78bfa, 1.1);
+    // Subtle Obsidian Intelligence cyan-indigo rim light on the dark side
+    const rim = new THREE.DirectionalLight(0x38bdf8, 1.35);
     rim.position.set(-5, -2, -3);
     scene.add(rim);
 
@@ -130,7 +130,7 @@ export function CosmicScrollScene() {
       side: THREE.BackSide,
       blending: THREE.AdditiveBlending,
       uniforms: {
-        uColor: { value: new THREE.Color(0xa78bfa) },
+        uColor: { value: new THREE.Color(0x6366f1) },
       },
       vertexShader: `
         varying vec3 vNormal;
@@ -150,6 +150,41 @@ export function CosmicScrollScene() {
     });
     const atmo = new THREE.Mesh(atmoGeo, atmoMat);
     root.add(atmo);
+
+    // 3b. Precision Orbital Knowledge Rings & 5 Role Satellites
+    const orbitGroup = new THREE.Group();
+    root.add(orbitGroup);
+
+    const orbitRingGeo1 = new THREE.TorusGeometry(radius * 1.34, 0.008, 12, 120);
+    const orbitRingMat1 = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: isLight ? 0.25 : 0.34,
+    });
+    const orbitRing1 = new THREE.Mesh(orbitRingGeo1, orbitRingMat1);
+    orbitRing1.rotation.x = Math.PI * 0.42;
+    orbitRing1.rotation.y = 0.24;
+    orbitGroup.add(orbitRing1);
+
+    const orbitRingGeo2 = new THREE.TorusGeometry(radius * 1.5, 0.006, 12, 120);
+    const orbitRingMat2 = new THREE.MeshBasicMaterial({
+      color: 0x6366f1,
+      transparent: true,
+      opacity: isLight ? 0.2 : 0.28,
+    });
+    const orbitRing2 = new THREE.Mesh(orbitRingGeo2, orbitRingMat2);
+    orbitRing2.rotation.x = -Math.PI * 0.35;
+    orbitRing2.rotation.y = -0.32;
+    orbitGroup.add(orbitRing2);
+
+    const nodeGeo = new THREE.SphereGeometry(isMobile ? 0.036 : 0.044, 16, 16);
+    const nodeMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    for (let i = 0; i < 5; i++) {
+      const angle = (i / 5) * Math.PI * 2;
+      const node = new THREE.Mesh(nodeGeo, nodeMat);
+      node.position.set(Math.cos(angle) * radius * 1.34, 0, Math.sin(angle) * radius * 1.34);
+      orbitRing1.add(node);
+    }
 
 
 
@@ -210,7 +245,13 @@ export function CosmicScrollScene() {
       if (!reduced) {
         earth.rotation.y += 0.0014;
         clouds.rotation.y += 0.0019;
+        orbitRing1.rotation.z += 0.0018;
+        orbitRing2.rotation.z -= 0.0012;
       }
+
+      camera.position.y = Math.sin(p * Math.PI) * 0.28;
+      camera.position.z = 7.1 - Math.sin(p * Math.PI) * 0.55;
+      camera.lookAt(0, 0, 0);
 
       const scale = 1 + Math.sin(p * Math.PI) * 0.14;
       root.scale.setScalar(scale);
@@ -234,6 +275,12 @@ export function CosmicScrollScene() {
       cloudMat.dispose();
       atmoGeo.dispose();
       atmoMat.dispose();
+      orbitRingGeo1.dispose();
+      orbitRingMat1.dispose();
+      orbitRingGeo2.dispose();
+      orbitRingMat2.dispose();
+      nodeGeo.dispose();
+      nodeMat.dispose();
 
       starGeo.dispose();
       starMat.dispose();
