@@ -73,7 +73,7 @@ export function CosmicScrollScene() {
     }
 
     const isLight = theme === "light";
-    scene.add(new THREE.AmbientLight(0x2a1f3d, isLight ? 1.8 : 0.65));
+    scene.add(new THREE.AmbientLight(isLight ? 0xdbeafe : 0x1e293b, isLight ? 1.55 : 0.72));
 
     // Cinematic angled sunlight
     const sun = new THREE.DirectionalLight(0xfff5e4, 2.8);
@@ -208,6 +208,23 @@ export function CosmicScrollScene() {
       pulseHalos.push({ mesh: halo, phase: idx * 0.9, baseScale: hub.primary ? 1.55 : 0.95 });
       disposables.push(mat, haloMat);
     });
+
+    // Subtle atlas equator & prime meridian rings on Earth surface
+    const atlasMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: isLight ? 0.14 : 0.18,
+      depthWrite: false,
+    });
+    const equatorGeo = new THREE.TorusGeometry(radius * 1.005, 0.0025, 6, 96);
+    const equator = new THREE.Mesh(equatorGeo, atlasMat);
+    equator.rotation.x = Math.PI / 2;
+    networkGroup.add(equator);
+    const meridianGeo = new THREE.TorusGeometry(radius * 1.005, 0.002, 6, 96);
+    const meridian = new THREE.Mesh(meridianGeo, atlasMat);
+    meridian.rotation.y = Math.PI * 0.38; // passes near Kazakhstan/Eurasia
+    networkGroup.add(meridian);
+    disposables.push(equatorGeo, meridianGeo, atlasMat);
 
     // Curved knowledge arcs connecting Kokshetau hub to global learning centers
     const arcPulses: Array<{ curve: THREE.CatmullRomCurve3; mesh: THREE.Mesh; speed: number; offset: number }> = [];
@@ -375,7 +392,7 @@ export function CosmicScrollScene() {
       smoothProgress += (scrollProgress - smoothProgress) * 0.06;
       const p = smoothProgress;
 
-      const desktopShiftX = isMobile ? 0 : (1 - Math.min(1, p * 2.8)) * 1.95;
+      const desktopShiftX = isMobile ? 0 : (1 - Math.min(1, p * 2.8)) * 2.25;
       root.position.x += (desktopShiftX - root.position.x) * 0.06;
       root.rotation.y = p * Math.PI * 1.6 + pointerX;
       root.rotation.x = Math.sin(p * Math.PI) * 0.18 + pointerY;

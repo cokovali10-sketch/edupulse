@@ -298,7 +298,7 @@ export default function HomePage() {
                 initial={{ opacity: 0, y: 18 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.55, delay: 0.16 }}
-                className="-m-3 mt-6 max-w-xl rounded-2xl bg-bg/75 p-3 text-base leading-relaxed text-ink-2 backdrop-blur-sm sm:m-0 sm:bg-transparent sm:p-0 sm:text-lg sm:backdrop-blur-none"
+                className="-m-3 mt-6 max-w-lg rounded-2xl bg-bg/75 p-3 text-base leading-relaxed text-ink-2 backdrop-blur-sm sm:m-0 sm:bg-transparent sm:p-0 sm:text-lg sm:backdrop-blur-none"
               >
                 {loc === "kz"
                   ? "Қатысу, XP геймификациясы, білім картасы, портфолио, AI-көмекші және Telegram — бір платформада."
@@ -339,7 +339,7 @@ export default function HomePage() {
               { k: "03 · Intelligence", v: "AI Mentor + Map" },
               { k: "04 · Sync", v: "Telegram + Export" },
             ].map((item) => (
-              <div key={item.k} className="rounded-xl border border-border/60 bg-surface/80 px-4 py-3 backdrop-blur-md">
+              <div key={item.k} className="glass-layer rounded-xl px-4 py-3 backdrop-blur-md">
                 <p className="text-[11px] font-medium uppercase tracking-wider text-muted">{item.k}</p>
                 <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-ink">{item.v}</p>
               </div>
