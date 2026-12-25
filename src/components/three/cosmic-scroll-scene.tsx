@@ -261,6 +261,36 @@ export function CosmicScrollScene() {
       arcPulses.push({ curve, mesh: packet, speed: 0.16 + (i % 3) * 0.045, offset: i * 0.17 });
     }
 
+    // Secondary cross-continental knowledge arcs (London↔New York, Berlin↔Tokyo, Dubai↔Sydney)
+    const crossPairs: Array<[number, number, number]> = [
+      [1, 5, 0x38bdf8],
+      [2, 4, 0x818cf8],
+      [3, 6, 0x10b981],
+    ];
+    crossPairs.forEach(([aIdx, bIdx, colorHex], k) => {
+      const a = hubVectors[aIdx];
+      const b = hubVectors[bIdx];
+      const dist = a.distanceTo(b);
+      const mid = a.clone().add(b).multiplyScalar(0.5);
+      mid.normalize().multiplyScalar(radius + Math.min(0.68, dist * 0.22));
+      const curve = new THREE.CatmullRomCurve3([a, mid, b]);
+      const tubeGeo = new THREE.TubeGeometry(curve, isMobile ? 20 : 32, isMobile ? 0.003 : 0.004, 6, false);
+      const tubeMat = new THREE.MeshBasicMaterial({
+        color: colorHex,
+        transparent: true,
+        opacity: isLight ? 0.26 : 0.36,
+        depthWrite: false,
+      });
+      networkGroup.add(new THREE.Mesh(tubeGeo, tubeMat));
+      disposables.push(tubeGeo, tubeMat);
+
+      const pMat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.9 });
+      const pkt = new THREE.Mesh(packetGeo, pMat);
+      networkGroup.add(pkt);
+      disposables.push(pMat);
+      arcPulses.push({ curve, mesh: pkt, speed: 0.12 + k * 0.03, offset: 0.4 + k * 0.22 });
+    });
+
     // 3c. Knowledge Astrolabe Orbital Rings & 5 Color-Coded Role Satellites
     const orbitGroup = new THREE.Group();
     root.add(orbitGroup);
@@ -311,11 +341,12 @@ export function CosmicScrollScene() {
     orbitRing2.add(ticks);
     disposables.push(tickGeo, tickMat);
 
-    // 5 Role Satellites riding directly ON orbitRing1 (XY plane: z = 0)
+    // 5 Role Satellites with trailing orbit arcs riding directly ON orbitRing1 (XY plane: z = 0)
     const roleColors = [0x6366f1, 0x38bdf8, 0xf59e0b, 0x10b981, 0xfb7185];
     const nodeGeo = new THREE.SphereGeometry(isMobile ? 0.036 : 0.044, 16, 16);
     const nodeHaloGeo = new THREE.SphereGeometry(isMobile ? 0.07 : 0.088, 14, 14);
-    disposables.push(nodeGeo, nodeHaloGeo);
+    const trailGeo = new THREE.TorusGeometry(orbitRadius1, 0.009, 8, 24, 0.34);
+    disposables.push(nodeGeo, nodeHaloGeo, trailGeo);
 
     roleColors.forEach((hex, i) => {
       const angle = (i / roleColors.length) * Math.PI * 2;
@@ -336,7 +367,17 @@ export function CosmicScrollScene() {
       const glow = new THREE.Mesh(nodeHaloGeo, glowMat);
       glow.position.set(x, y, 0);
       orbitRing1.add(glow);
-      disposables.push(nodeMat, glowMat);
+
+      const trailMat = new THREE.MeshBasicMaterial({
+        color: hex,
+        transparent: true,
+        opacity: isLight ? 0.35 : 0.5,
+        depthWrite: false,
+      });
+      const trail = new THREE.Mesh(trailGeo, trailMat);
+      trail.rotation.z = angle - 0.34;
+      orbitRing1.add(trail);
+      disposables.push(nodeMat, glowMat, trailMat);
     });
 
 
@@ -414,6 +455,11 @@ export function CosmicScrollScene() {
           const u = (elapsed * ap.speed + ap.offset) % 1;
           ap.mesh.position.copy(ap.curve.getPointAt(u));
         }
+
+        // Gentle twinkling parallax starfield
+        starMat.opacity = 0.5 + Math.sin(elapsed * 0.9) * 0.14;
+        stars.position.y = p * 0.65;
+        stars.rotation.z = elapsed * 0.004;
       }
 
       camera.position.y = Math.sin(p * Math.PI) * 0.28;

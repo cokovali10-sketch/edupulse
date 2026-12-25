@@ -658,6 +658,79 @@ export default function HomePage() {
         </section>
 
         {/* 05 · FINAL STATEMENT & FOOTER */}
+        <section id="faq" className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+          <ScrollReveal>
+            <div className="mb-6">
+              <p className="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-secondary">05 · Orbit & FAQ</p>
+              <h2 className="mt-2 font-display text-2xl font-semibold tracking-tight sm:text-3xl">
+                {loc === "kz" ? "Жиі қойылатын сұрақтар" : loc === "en" ? "Built for transparency & scale" : "Частые вопросы и архитектура"}
+              </h2>
+            </div>
+
+            {/* 3D Satellite Role Legend */}
+            <div className="mb-6 flex flex-wrap gap-2">
+              {[
+                { dot: "bg-[#6366f1]", label: "SUPER_ADMIN" },
+                { dot: "bg-[#38bdf8]", label: "ADMIN" },
+                { dot: "bg-[#f59e0b]", label: "TEACHER" },
+                { dot: "bg-[#10b981]", label: "STUDENT" },
+                { dot: "bg-[#fb7185]", label: "PARENT" },
+              ].map((s) => (
+                <span key={s.label} className="glass-layer inline-flex items-center gap-2 rounded-full px-3 py-1.5 font-mono text-[11px] text-ink-2">
+                  <span className={`h-2 w-2 rounded-full ${s.dot}`} />
+                  {s.label}
+                </span>
+              ))}
+            </div>
+
+            <div className="grid gap-3 md:grid-cols-2">
+              {[
+                {
+                  q: loc === "kz" ? "Қандай рөлдер қолдау табады?" : loc === "en" ? "Which roles are supported?" : "Какие роли поддерживаются?",
+                  a:
+                    loc === "kz"
+                      ? "SUPER_ADMIN, ADMIN, TEACHER, STUDENT және PARENT — әрқайсысының жеке кабинеті мен серверлік құқық тексеруі бар."
+                      : loc === "en"
+                      ? "SUPER_ADMIN, ADMIN, TEACHER, STUDENT, and PARENT — each with scoped views and server-side RBAC."
+                      : "SUPER_ADMIN, ADMIN, TEACHER, STUDENT и PARENT — у каждой роли свой интерфейс и серверная проверка прав RBAC.",
+                },
+                {
+                  q: loc === "kz" ? "Telegram және Excel бар ма?" : loc === "en" ? "Are Telegram and Excel supported?" : "Есть ли Telegram-бот и выгрузка в Excel?",
+                  a:
+                    loc === "kz"
+                      ? "Иә: @EdupulseAiBot хабарламалары және нақты деректерді XLSX форматында экспорттау."
+                      : loc === "en"
+                      ? "Yes: @EdupulseAiBot notifications and live XLSX report exports via ExcelJS."
+                      : "Да: уведомления через @EdupulseAiBot и выгрузка реальных отчётов в XLSX.",
+                },
+                {
+                  q: loc === "kz" ? "Тілдер мен уақыт белдеуі?" : loc === "en" ? "Languages & timezone?" : "Языки и часовой пояс?",
+                  a:
+                    loc === "kz"
+                      ? "Толық RU / KZ / EN локализациясы және Asia/Almaty (Kokshetau, KZT ₸) қолдауы."
+                      : loc === "en"
+                      ? "Full RU / KZ / EN localization with Asia/Almaty timezone and KZT currency support."
+                      : "Полная поддержка RU / KZ / EN, часовой пояс Asia/Almaty и формат KZT ₸.",
+                },
+                {
+                  q: loc === "kz" ? "Деректер қалай қорғалған?" : loc === "en" ? "How is data isolated?" : "Как изолированы данные?",
+                  a:
+                    loc === "kz"
+                      ? "Барлық сұраулар org_id бойынша оқшауланады, ал XP есептеуі қайталанудан қорғалған."
+                      : loc === "en"
+                      ? "All queries are org-scoped with JWT sessions, bcrypt hashing, and idempotent XP rewards."
+                      : "Все запросы изолированы по организации (org_id), сессии JWT с bcrypt и защитой XP от повторного начисления.",
+                },
+              ].map((item) => (
+                <div key={item.q} className="glass-deep rounded-2xl p-5">
+                  <p className="font-display text-sm font-semibold text-ink">{item.q}</p>
+                  <p className="mt-2 text-xs leading-relaxed text-ink-2">{item.a}</p>
+                </div>
+              ))}
+            </div>
+          </ScrollReveal>
+        </section>
+
         <section id="ready" className="mx-auto max-w-7xl px-4 pb-16 pt-10 sm:px-6 lg:px-8">
           <ScrollReveal>
             <div className="glass-liquid flex flex-col items-start justify-between gap-6 rounded-3xl p-8 lg:flex-row lg:items-center lg:p-10">

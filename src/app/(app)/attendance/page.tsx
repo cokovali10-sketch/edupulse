@@ -575,10 +575,10 @@ function OverviewView() {
               </div>
               <div className="flex flex-wrap gap-2">
                 {(data.items as any[]).slice(0, 32).map((s) => {
-                  const dateLabel = fmtDate(s.starts_at, data.timezone || tz).slice(0, 5);
+                  const dateLabel = fmtDate(s.starts_at, data.timezone || tz).slice(0, 6);
                   return (
                     <button
-                      key={s.id}
+                      key={s.session_id ?? s.id}
                       type="button"
                       onClick={() => router.push(`/attendance?session=${s.id}`)}
                       className="flex flex-col items-start rounded-xl border border-line/15 bg-surface-2/60 px-3 py-2 text-left transition-colors hover:border-primary/50 hover:bg-primary/10"
@@ -677,7 +677,7 @@ function AttendanceMatrix({ items, tz, onOpen }: { items: any[]; tz: string; onO
                 return (
                 <th key={sid} className="px-2.5 py-2.5 text-center font-medium">
                   <button type="button" onClick={() => onOpen(sid)} className="hover:text-primary">
-                    {fmtDate(s.starts_at, tz).slice(0, 5)}
+                    {fmtDate(s.starts_at, tz).slice(0, 6)}
                   </button>
                 </th>
                 );
