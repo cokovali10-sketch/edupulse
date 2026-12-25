@@ -42,7 +42,7 @@ export function CosmicScrollScene() {
       return;
     }
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const dpr = isMobile ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
     renderer.setPixelRatio(dpr);
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -406,6 +406,7 @@ export function CosmicScrollScene() {
       scrollProgress = Math.min(1, Math.max(0, window.scrollY / max));
     };
     const onPointer = (e: PointerEvent) => {
+      if (isMobile || reduced) return;
       pointerX = (e.clientX / window.innerWidth - 0.5) * 0.25;
       pointerY = (e.clientY / window.innerHeight - 0.5) * 0.18;
     };

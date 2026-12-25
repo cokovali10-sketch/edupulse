@@ -533,6 +533,25 @@ body {
   }
 }
 
+@media (max-width: 767px) {
+  .surface-solid,
+  .surface-elevated,
+  .glass,
+  .glass-panel,
+  .surface-crystal,
+  .glass-elevated,
+  .glass-floating,
+  .glass-strong,
+  .glass-modal,
+  .glass-deep,
+  .glass-crystal,
+  .glass-frosted,
+  .glass-liquid {
+    backdrop-filter: blur(8px) !important;
+    -webkit-backdrop-filter: blur(8px) !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -27,7 +27,7 @@ import {
 import { useI18n, useTheme } from "@/components/providers";
 import { EduPulseLogo } from "@/components/brand-logo";
 import { LocaleSwitcher } from "@/components/locale-switcher";
-import { ScrollProgressBar, ScrollReveal } from "@/components/motion";
+import { ScrollProgressBar } from "@/components/motion";
 import { CosmicScrollDynamic } from "@/components/three/cosmic-scroll-dynamic";
 
 const FLOW_STEPS = [
@@ -338,404 +338,497 @@ export default function HomePage() {
               { k: "02 · Languages", v: "RU · KZ · EN" },
               { k: "03 · Intelligence", v: "AI Mentor + Map" },
               { k: "04 · Sync", v: "Telegram + Export" },
-            ].map((item) => (
-              <div key={item.k} className="glass-layer rounded-xl px-4 py-3 backdrop-blur-md">
+            ].map((item, idx) => (
+              <motion.div
+                key={item.k}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.45, delay: 0.3 + idx * 0.07, ease: [0.22, 1, 0.36, 1] }}
+                className="glass-layer rounded-xl px-4 py-3 backdrop-blur-sm sm:backdrop-blur-md"
+              >
                 <p className="text-[11px] font-medium uppercase tracking-wider text-muted">{item.k}</p>
                 <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-ink">{item.v}</p>
-              </div>
+              </motion.div>
             ))}
           </div>
         </section>
 
         {/* 02 · INTERACTIVE LEARNING LOOP SIMULATOR */}
-        <section id="flow" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-          <ScrollReveal>
-            <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-              <div>
-                <p className="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-secondary">02 · Learning Loop</p>
-                <h2 className="mt-2 font-display text-3xl font-semibold tracking-tight sm:text-4xl">
-                  {loc === "kz" ? "Оқу процесінің интерактивті циклі" : loc === "en" ? "An interactive loop built for momentum" : "Интерактивный цикл прогресса"}
-                </h2>
-              </div>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface/80 px-3 py-1 font-mono text-xs text-ink-2">
-                <Zap className="h-3.5 w-3.5 text-warning" />
-                <span>{loc === "kz" ? "Қадамды таңдаңыз" : loc === "en" ? "Click any stage" : "Нажмите на этап"}</span>
-              </span>
+        <section id="flow" className="mx-auto max-w-7xl overflow-x-clip px-4 py-16 sm:px-6 lg:px-8">
+          <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <motion.div
+              initial={{ opacity: 0, x: -32 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={{ once: true, amount: "some" }}
+              transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <p className="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-secondary">02 · Learning Loop</p>
+              <h2 className="mt-2 font-display text-3xl font-semibold tracking-tight sm:text-4xl">
+                {loc === "kz" ? "Оқу процесінің интерактивті циклі" : loc === "en" ? "An interactive loop built for momentum" : "Интерактивный цикл прогресса"}
+              </h2>
+            </motion.div>
+            <motion.span
+              initial={{ opacity: 0, x: 28 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={{ once: true, amount: "some" }}
+              transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface/80 px-3 py-1 font-mono text-xs text-ink-2"
+            >
+              <Zap className="h-3.5 w-3.5 text-warning" />
+              <span>{loc === "kz" ? "Қадамды таңдаңыз" : loc === "en" ? "Click any stage" : "Нажмите на этап"}</span>
+            </motion.span>
+          </div>
+
+          <div className="glass-crystal grid gap-6 rounded-3xl p-5 lg:grid-cols-12 lg:p-8">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:col-span-7 lg:grid-cols-2">
+              {FLOW_STEPS.map((s, idx) => {
+                const active = idx === flowIdx;
+                return (
+                  <motion.button
+                    key={s.id}
+                    type="button"
+                    onClick={() => setFlowIdx(idx)}
+                    initial={{ opacity: 0, x: idx % 2 === 0 ? -24 : 24, y: 14 }}
+                    whileInView={{ opacity: 1, x: 0, y: 0 }}
+                    viewport={{ once: true, amount: "some" }}
+                    transition={{ duration: 0.48, delay: idx * 0.06, ease: [0.22, 1, 0.36, 1] }}
+                    whileHover={{ y: -2 }}
+                    whileTap={{ scale: 0.98 }}
+                    className={`group rounded-2xl border p-4 text-left transition ${
+                      active
+                        ? "border-primary/60 bg-primary/12 shadow-[inset_0_0_0_1px_rgb(var(--c-primary)/0.25)]"
+                        : "border-border/70 bg-elevated/60 hover:border-border hover:bg-elevated"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between font-mono text-xs">
+                      <span className={active ? "text-primary" : "text-muted"}>{s.step}</span>
+                      <span className="rounded-md bg-bg-alt/80 px-2 py-0.5 text-[11px] text-success">{s.xp}</span>
+                    </div>
+                    <p className="mt-3 font-display text-lg font-semibold text-ink">{s.title[loc]}</p>
+                  </motion.button>
+                );
+              })}
             </div>
 
-            <div className="glass-crystal grid gap-6 rounded-3xl p-5 lg:grid-cols-12 lg:p-8">
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:col-span-7 lg:grid-cols-2">
-                {FLOW_STEPS.map((s, idx) => {
-                  const active = idx === flowIdx;
-                  return (
-                    <button
-                      key={s.id}
-                      type="button"
-                      onClick={() => setFlowIdx(idx)}
-                      className={`group rounded-2xl border p-4 text-left transition ${
-                        active
-                          ? "border-primary/60 bg-primary/12 shadow-[inset_0_0_0_1px_rgb(var(--c-primary)/0.25)]"
-                          : "border-border/70 bg-elevated/60 hover:border-border hover:bg-elevated"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between font-mono text-xs">
-                        <span className={active ? "text-primary" : "text-muted"}>{s.step}</span>
-                        <span className="rounded-md bg-bg-alt/80 px-2 py-0.5 text-[11px] text-success">{s.xp}</span>
-                      </div>
-                      <p className="mt-3 font-display text-lg font-semibold text-ink">{s.title[loc]}</p>
-                    </button>
-                  );
-                })}
-              </div>
+            <motion.div
+              initial={{ opacity: 0, x: 32 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={{ once: true, amount: "some" }}
+              transition={{ duration: 0.55, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
+              className="flex flex-col justify-between rounded-2xl border border-border/80 bg-bg-alt/90 p-6 lg:col-span-5"
+            >
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={currentFlow.id}
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.2 }}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-xs uppercase tracking-wider text-primary">Stage {currentFlow.step}</span>
+                    <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-success">
+                      <Flame className="h-3.5 w-3.5" />
+                      {currentFlow.xp}
+                    </span>
+                  </div>
+                  <h3 className="mt-3 font-display text-2xl font-semibold text-ink">{currentFlow.title[loc]}</h3>
+                  <p className="mt-2.5 text-sm leading-relaxed text-ink-2">{currentFlow.desc[loc]}</p>
+                </motion.div>
+              </AnimatePresence>
 
-              <div className="flex flex-col justify-between rounded-2xl border border-border/80 bg-bg-alt/90 p-6 lg:col-span-5">
-                <AnimatePresence mode="wait">
+              <div className="mt-6">
+                <div className="mb-2 flex items-center justify-between font-mono text-xs text-muted">
+                  <span>Mastery Trajectory</span>
+                  <span className="text-ink">{currentFlow.progress}%</span>
+                </div>
+                <div className="h-2 w-full overflow-hidden rounded-full bg-border/60">
                   <motion.div
-                    key={currentFlow.id}
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -6 }}
-                    transition={{ duration: 0.2 }}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono text-xs uppercase tracking-wider text-primary">Stage {currentFlow.step}</span>
-                      <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-success">
-                        <Flame className="h-3.5 w-3.5" />
-                        {currentFlow.xp}
-                      </span>
-                    </div>
-                    <h3 className="mt-3 font-display text-2xl font-semibold text-ink">{currentFlow.title[loc]}</h3>
-                    <p className="mt-2.5 text-sm leading-relaxed text-ink-2">{currentFlow.desc[loc]}</p>
-                  </motion.div>
-                </AnimatePresence>
-
-                <div className="mt-6">
-                  <div className="mb-2 flex items-center justify-between font-mono text-xs text-muted">
-                    <span>Mastery Trajectory</span>
-                    <span className="text-ink">{currentFlow.progress}%</span>
-                  </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-border/60">
-                    <motion.div
-                      className="h-full rounded-full bg-gradient-to-r from-primary to-secondary"
-                      initial={false}
-                      animate={{ width: `${currentFlow.progress}%` }}
-                      transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-                    />
-                  </div>
+                    className="h-full rounded-full bg-gradient-to-r from-primary to-secondary"
+                    initial={false}
+                    animate={{ width: `${currentFlow.progress}%` }}
+                    transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+                  />
                 </div>
               </div>
-            </div>
-          </ScrollReveal>
+            </motion.div>
+          </div>
         </section>
 
         {/* 03 · INTERACTIVE 5-ROLE WORKSPACE SHOWCASE */}
-        <section id="ecosystem" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-          <ScrollReveal>
-            <div className="mb-8">
-              <p className="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-primary">03 · Ecosystem</p>
-              <h2 className="mt-2 font-display text-3xl font-semibold tracking-tight sm:text-4xl">
-                {loc === "kz" ? "Бес рөл — бір экожүйе" : loc === "en" ? "Five roles, one unified core" : "Пять ролей в едином контуре"}
-              </h2>
-            </div>
+        <section id="ecosystem" className="mx-auto max-w-7xl overflow-x-clip px-4 py-16 sm:px-6 lg:px-8">
+          <motion.div
+            initial={{ opacity: 0, x: 32 }}
+            whileInView={{ opacity: 1, x: 0 }}
+            viewport={{ once: true, amount: "some" }}
+            transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+            className="mb-8"
+          >
+            <p className="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-primary">03 · Ecosystem</p>
+            <h2 className="mt-2 font-display text-3xl font-semibold tracking-tight sm:text-4xl">
+              {loc === "kz" ? "Бес рөл — бір экожүйе" : loc === "en" ? "Five roles, one unified core" : "Пять ролей в едином контуре"}
+            </h2>
+          </motion.div>
 
-            <div className="glass-crystal grid gap-6 rounded-3xl p-4 sm:p-6 lg:grid-cols-12 lg:p-8">
-              <div className="flex flex-row gap-2 overflow-x-auto pb-2 lg:col-span-4 lg:flex-col lg:overflow-visible lg:pb-0">
-                {ROLES.map((r) => {
-                  const Icon = r.icon;
-                  const active = activeRole === r.id;
-                  return (
-                    <button
-                      key={r.id}
-                      type="button"
-                      onClick={() => setActiveRole(r.id)}
-                      className={`flex shrink-0 items-center justify-between rounded-xl border px-4 py-3 text-left text-sm font-medium transition ${
-                        active
-                          ? "border-primary/50 bg-primary/12 text-ink shadow-[inset_0_0_0_1px_rgb(var(--c-primary)/0.25)]"
-                          : "border-transparent bg-elevated/50 text-ink-2 hover:border-border hover:text-ink"
-                      }`}
-                    >
-                      <span className="flex items-center gap-2.5">
-                        <Icon className={`h-4 w-4 ${active ? "text-primary" : "text-muted"}`} />
-                        <span>{r.label[loc]}</span>
-                      </span>
-                      <span className="hidden font-mono text-[10px] text-muted lg:inline">{r.id}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="rounded-2xl border border-border/80 bg-bg-alt/90 p-5 sm:p-7 lg:col-span-8">
-                <div className="flex items-center justify-between border-b border-border/70 pb-4">
-                  <div className="flex items-center gap-2">
-                    <span className="h-2.5 w-2.5 rounded-full bg-danger/70" />
-                    <span className="h-2.5 w-2.5 rounded-full bg-warning/70" />
-                    <span className="h-2.5 w-2.5 rounded-full bg-success/70" />
-                    <span className="ml-2 font-mono text-xs text-muted">/dashboard · {currentRole.id}</span>
-                  </div>
-                  <Link href="/login" className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
-                    <span>{loc === "kz" ? "Ашу" : loc === "en" ? "Launch" : "Открыть"}</span>
-                    <ArrowUpRight className="h-3.5 w-3.5" />
-                  </Link>
-                </div>
-
-                <AnimatePresence mode="wait">
-                  <motion.div
-                    key={currentRole.id}
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -8 }}
-                    transition={{ duration: 0.22 }}
-                    className="pt-6"
+          <div className="glass-crystal grid gap-6 rounded-3xl p-4 sm:p-6 lg:grid-cols-12 lg:p-8">
+            <motion.div
+              initial={{ opacity: 0, x: -32 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={{ once: true, amount: "some" }}
+              transition={{ duration: 0.52, ease: [0.22, 1, 0.36, 1] }}
+              className="flex flex-row gap-2 overflow-x-auto pb-2 lg:col-span-4 lg:flex-col lg:overflow-visible lg:pb-0"
+            >
+              {ROLES.map((r) => {
+                const Icon = r.icon;
+                const active = activeRole === r.id;
+                return (
+                  <button
+                    key={r.id}
+                    type="button"
+                    onClick={() => setActiveRole(r.id)}
+                    className={`flex shrink-0 items-center justify-between rounded-xl border px-4 py-3 text-left text-sm font-medium transition ${
+                      active
+                        ? "border-primary/50 bg-primary/12 text-ink shadow-[inset_0_0_0_1px_rgb(var(--c-primary)/0.25)]"
+                        : "border-transparent bg-elevated/50 text-ink-2 hover:border-border hover:text-ink"
+                    }`}
                   >
-                    <div className="grid gap-6 sm:grid-cols-12">
-                      <div className="sm:col-span-8">
-                        <h3 className="font-display text-2xl font-semibold text-ink">{currentRole.title[loc]}</h3>
-                        <p className="mt-2.5 text-sm leading-relaxed text-ink-2">{currentRole.desc[loc]}</p>
-                      </div>
-                      {/* Animated Mini Bar Chart */}
-                      <div className="flex h-20 items-end gap-1.5 rounded-xl border border-border/60 bg-surface/70 p-3 sm:col-span-4">
-                        {currentRole.bars.map((h, i) => (
-                          <motion.div
-                            key={`${currentRole.id}-${i}`}
-                            initial={{ height: 0 }}
-                            animate={{ height: `${h}%` }}
-                            transition={{ duration: 0.35, delay: i * 0.05 }}
-                            className="flex-1 rounded-t-md bg-gradient-to-t from-primary/60 to-secondary"
-                          />
-                        ))}
-                      </div>
-                    </div>
+                    <span className="flex items-center gap-2.5">
+                      <Icon className={`h-4 w-4 ${active ? "text-primary" : "text-muted"}`} />
+                      <span>{r.label[loc]}</span>
+                    </span>
+                    <span className="hidden font-mono text-[10px] text-muted lg:inline">{r.id}</span>
+                  </button>
+                );
+              })}
+            </motion.div>
 
-                    <div className="mt-6 grid gap-3 sm:grid-cols-3">
-                      {currentRole.metrics.map((m) => (
-                        <div key={m.k} className="glass-layer rounded-xl p-3.5">
-                          <p className="text-[11px] font-medium uppercase tracking-wider text-muted">{m.k}</p>
-                          <p className="mt-1 font-mono text-sm font-semibold text-ink">{m.v}</p>
-                        </div>
-                      ))}
-                    </div>
-
-                    <div className="mt-5 flex flex-wrap gap-2">
-                      {currentRole.preview.map((tag) => (
-                        <span
-                          key={tag}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-border/70 bg-elevated/70 px-3 py-1.5 text-xs text-ink-2"
-                        >
-                          <CheckCircle2 className="h-3.5 w-3.5 text-success" />
-                          <span>{tag}</span>
-                        </span>
-                      ))}
-                    </div>
-                  </motion.div>
-                </AnimatePresence>
+            <motion.div
+              initial={{ opacity: 0, x: 32, scale: 0.97 }}
+              whileInView={{ opacity: 1, x: 0, scale: 1 }}
+              viewport={{ once: true, amount: "some" }}
+              transition={{ duration: 0.55, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
+              className="rounded-2xl border border-border/80 bg-bg-alt/90 p-5 sm:p-7 lg:col-span-8"
+            >
+              <div className="flex items-center justify-between border-b border-border/70 pb-4">
+                <div className="flex items-center gap-2">
+                  <span className="h-2.5 w-2.5 rounded-full bg-danger/70" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-warning/70" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-success/70" />
+                  <span className="ml-2 font-mono text-xs text-muted">/dashboard · {currentRole.id}</span>
+                </div>
+                <Link href="/login" className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
+                  <span>{loc === "kz" ? "Ашу" : loc === "en" ? "Launch" : "Открыть"}</span>
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </Link>
               </div>
-            </div>
-          </ScrollReveal>
+
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={currentRole.id}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  transition={{ duration: 0.22 }}
+                  className="pt-6"
+                >
+                  <div className="grid gap-6 sm:grid-cols-12">
+                    <div className="sm:col-span-8">
+                      <h3 className="font-display text-2xl font-semibold text-ink">{currentRole.title[loc]}</h3>
+                      <p className="mt-2.5 text-sm leading-relaxed text-ink-2">{currentRole.desc[loc]}</p>
+                    </div>
+                    <div className="flex h-20 items-end gap-1.5 rounded-xl border border-border/60 bg-surface/70 p-3 sm:col-span-4">
+                      {currentRole.bars.map((h, i) => (
+                        <motion.div
+                          key={`${currentRole.id}-${i}`}
+                          initial={{ height: 0 }}
+                          animate={{ height: `${h}%` }}
+                          transition={{ duration: 0.35, delay: i * 0.05 }}
+                          className="flex-1 rounded-t-md bg-gradient-to-t from-primary/60 to-secondary"
+                        />
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="mt-6 grid gap-3 sm:grid-cols-3">
+                    {currentRole.metrics.map((m) => (
+                      <div key={m.k} className="glass-layer rounded-xl p-3.5">
+                        <p className="text-[11px] font-medium uppercase tracking-wider text-muted">{m.k}</p>
+                        <p className="mt-1 font-mono text-sm font-semibold text-ink">{m.v}</p>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="mt-5 flex flex-wrap gap-2">
+                    {currentRole.preview.map((tag) => (
+                      <span
+                        key={tag}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-border/70 bg-elevated/70 px-3 py-1.5 text-xs text-ink-2"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5 text-success" />
+                        <span>{tag}</span>
+                      </span>
+                    ))}
+                  </div>
+                </motion.div>
+              </AnimatePresence>
+            </motion.div>
+          </div>
         </section>
 
         {/* 04 · ASYMMETRIC BENTO ARCHITECTURE */}
-        <section id="architecture" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-          <ScrollReveal>
+        <section id="architecture" className="mx-auto max-w-7xl overflow-x-clip px-4 py-16 sm:px-6 lg:px-8">
+          <motion.div
+            initial={{ opacity: 0, x: -30 }}
+            whileInView={{ opacity: 1, x: 0 }}
+            viewport={{ once: true, amount: "some" }}
+            transition={{ duration: 0.52, ease: [0.22, 1, 0.36, 1] }}
+          >
             <p className="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-secondary">04 · Architecture</p>
             <h2 className="mt-2 font-display text-3xl font-semibold tracking-tight sm:text-4xl">
               {loc === "kz" ? "Нақты оқу процесіне арналған модульдер" : loc === "en" ? "Built for daily academic operations" : "Модули для ежедневной работы"}
             </h2>
+          </motion.div>
 
-            <div className="mt-8 grid gap-4 lg:grid-cols-12">
-              <div className="glass-ambient group rounded-2xl p-6 backdrop-blur-xl transition hover:-translate-y-0.5 hover:border-primary/50 lg:col-span-7">
-                <div className="flex items-center justify-between">
-                  <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-elevated text-primary">
-                    <Compass className="h-5 w-5" />
-                  </div>
-                  <span className="font-mono text-xs text-muted">01 · CURRICULUM</span>
+          <div className="mt-8 grid gap-4 lg:grid-cols-12">
+            <motion.div
+              initial={{ opacity: 0, x: -36 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={{ once: true, amount: "some" }}
+              transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+              className="glass-ambient group rounded-2xl p-6 transition hover:-translate-y-0.5 hover:border-primary/50 sm:backdrop-blur-xl lg:col-span-7"
+            >
+              <div className="flex items-center justify-between">
+                <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-elevated text-primary">
+                  <Compass className="h-5 w-5" />
                 </div>
-                <h3 className="mt-5 font-display text-xl font-semibold text-ink">
-                  {loc === "kz" ? "Білім картасы және курстар" : loc === "en" ? "Knowledge Map & Courses" : "Карта знаний и курсы"}
-                </h3>
-                <p className="mt-2 max-w-xl text-sm leading-relaxed text-ink-2">
-                  {loc === "kz"
-                    ? "Интерактивті білім картасы, модульдер, сабақтар және тапсырмалар."
-                    : loc === "en"
-                    ? "Interactive knowledge map, structured modules, lessons, and graded assignments."
-                    : "Интерактивная карта знаний, модули, уроки и задания с проверкой и начислением XP."}
-                </p>
-                <div className="mt-5 grid grid-cols-3 gap-2">
-                  {["Module 01 · Basics", "Module 02 · Logic", "Module 03 · Project"].map((m, idx) => (
-                    <div key={m} className="rounded-xl border border-border/70 bg-elevated/70 p-3">
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-border/60">
-                        <div className="h-full rounded-full bg-primary" style={{ width: `${90 - idx * 25}%` }} />
-                      </div>
-                      <p className="mt-2 truncate font-mono text-[11px] text-ink-2">{m}</p>
-                    </div>
-                  ))}
-                </div>
+                <span className="font-mono text-xs text-muted">01 · CURRICULUM</span>
               </div>
-
-              <div className="group rounded-2xl border border-border bg-surface/85 p-6 backdrop-blur-xl transition hover:-translate-y-0.5 hover:border-secondary/50 lg:col-span-5">
-                <div className="flex items-center justify-between">
-                  <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-elevated text-secondary">
-                    <Bot className="h-5 w-5" />
-                  </div>
-                  <span className="font-mono text-xs text-muted">02 · INTELLIGENCE</span>
-                </div>
-                <h3 className="mt-5 font-display text-xl font-semibold text-ink">
-                  {loc === "kz" ? "AI-көмекші және Telegram" : loc === "en" ? "AI Mentor & Telegram" : "AI-наставник и Telegram"}
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-ink-2">
-                  {loc === "kz"
-                    ? "Контекстік AI-көмекші және @EdupulseAiBot арқылы жедел хабарламалар."
-                    : loc === "en"
-                    ? "Context-aware AI assistant and instant notifications via @EdupulseAiBot."
-                    : "Контекстный AI-помощник для учеников и преподавателей + уведомления @EdupulseAiBot."}
-                </p>
-                <div className="mt-5 space-y-2 rounded-xl border border-border/70 bg-bg-alt/80 p-3 font-mono text-xs">
-                  <div className="flex items-center gap-2 text-muted">
-                    <Terminal className="h-3.5 w-3.5 text-secondary" />
-                    <span>@EdupulseAiBot: Attendance marked (97%)</span>
-                  </div>
-                  <div className="text-secondary">&gt; AI Mentor: Next recommended module ready</div>
-                </div>
-              </div>
-
-              {[
-                {
-                  icon: ClipboardCheck,
-                  title: loc === "kz" ? "Қатысу және кесте" : loc === "en" ? "Attendance & Schedule" : "Посещаемость и расписание",
-                  desc:
-                    loc === "kz"
-                      ? "Қатысуды белгілеу, сабақ кестесі және автоматты XP есептеу."
-                      : loc === "en"
-                      ? "One-click attendance, live schedules, and automatic XP rewards."
-                      : "Отметка за секунды, расписание и автоматический XP.",
-                },
-                {
-                  icon: Trophy,
-                  title: loc === "kz" ? "XP және жетістіктер" : loc === "en" ? "XP & Achievements" : "XP, достижения и рейтинг",
-                  desc:
-                    loc === "kz"
-                      ? "Прогресс геймификациясы, жетістіктер және турнирлер."
-                      : loc === "en"
-                      ? "Progress gamification, badges, and Live Academy."
-                      : "Геймификация прогресса, достижения и Live Academy.",
-                },
-                {
-                  icon: FolderKanban,
-                  title: loc === "kz" ? "Ашық портфолио" : loc === "en" ? "Public Portfolio" : "Публичное портфолио",
-                  desc:
-                    loc === "kz"
-                      ? "Оқушылардың /p/slug жеке жоба беттері."
-                      : loc === "en"
-                      ? "Student project showcases at /p/slug with moderation."
-                      : "Персональные витрины проектов /p/slug с модерацией.",
-                },
-                {
-                  icon: BarChart3,
-                  title: loc === "kz" ? "Аналитика және экспорт" : loc === "en" ? "Analytics & Export" : "Аналитика и Excel",
-                  desc:
-                    loc === "kz"
-                      ? "Есептер және Excel форматында экспорттау."
-                      : loc === "en"
-                      ? "Cohort reports and one-click Excel exports."
-                      : "Отчёты по группам и выгрузка в Excel.",
-                },
-              ].map((f) => {
-                const Icon = f.icon;
-                return (
-                  <div
-                    key={f.title}
-                    className="group rounded-2xl border border-border bg-surface/85 p-5 backdrop-blur-xl transition hover:-translate-y-0.5 hover:border-primary/50 lg:col-span-3"
-                  >
-                    <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-elevated text-primary transition group-hover:scale-105">
-                      <Icon className="h-4 w-4" />
+              <h3 className="mt-5 font-display text-xl font-semibold text-ink">
+                {loc === "kz" ? "Білім картасы және курстар" : loc === "en" ? "Knowledge Map & Courses" : "Карта знаний и курсы"}
+              </h3>
+              <p className="mt-2 max-w-xl text-sm leading-relaxed text-ink-2">
+                {loc === "kz"
+                  ? "Интерактивті білім картасы, модульдер, сабақтар және тапсырмалар."
+                  : loc === "en"
+                  ? "Interactive knowledge map, structured modules, lessons, and graded assignments."
+                  : "Интерактивная карта знаний, модули, уроки и задания с проверкой и начислением XP."}
+              </p>
+              <div className="mt-5 grid grid-cols-3 gap-2">
+                {["Module 01 · Basics", "Module 02 · Logic", "Module 03 · Project"].map((m, idx) => (
+                  <div key={m} className="rounded-xl border border-border/70 bg-elevated/70 p-3">
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-border/60">
+                      <motion.div
+                        initial={{ width: 0 }}
+                        whileInView={{ width: `${90 - idx * 25}%` }}
+                        viewport={{ once: true, amount: "some" }}
+                        transition={{ duration: 0.65, delay: 0.15 + idx * 0.1, ease: [0.22, 1, 0.36, 1] }}
+                        className="h-full rounded-full bg-primary"
+                      />
                     </div>
-                    <h3 className="mt-4 font-display text-base font-semibold text-ink">{f.title}</h3>
-                    <p className="mt-1.5 text-xs leading-relaxed text-ink-2">{f.desc}</p>
+                    <p className="mt-2 truncate font-mono text-[11px] text-ink-2">{m}</p>
                   </div>
-                );
-              })}
-            </div>
-          </ScrollReveal>
+                ))}
+              </div>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, x: 36 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={{ once: true, amount: "some" }}
+              transition={{ duration: 0.55, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
+              className="group rounded-2xl border border-border bg-surface/85 p-6 transition hover:-translate-y-0.5 hover:border-secondary/50 sm:backdrop-blur-xl lg:col-span-5"
+            >
+              <div className="flex items-center justify-between">
+                <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-elevated text-secondary">
+                  <Bot className="h-5 w-5" />
+                </div>
+                <span className="font-mono text-xs text-muted">02 · INTELLIGENCE</span>
+              </div>
+              <h3 className="mt-5 font-display text-xl font-semibold text-ink">
+                {loc === "kz" ? "AI-көмекші және Telegram" : loc === "en" ? "AI Mentor & Telegram" : "AI-наставник и Telegram"}
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-ink-2">
+                {loc === "kz"
+                  ? "Контекстік AI-көмекші және @EdupulseAiBot арқылы жедел хабарламалар."
+                  : loc === "en"
+                  ? "Context-aware AI assistant and instant notifications via @EdupulseAiBot."
+                  : "Контекстный AI-помощник для учеников и преподавателей + уведомления @EdupulseAiBot."}
+              </p>
+              <div className="mt-5 space-y-2 rounded-xl border border-border/70 bg-bg-alt/80 p-3 font-mono text-xs">
+                <div className="flex items-center gap-2 text-muted">
+                  <Terminal className="h-3.5 w-3.5 text-secondary" />
+                  <span>@EdupulseAiBot: Attendance marked (97%)</span>
+                </div>
+                <div className="text-secondary">&gt; AI Mentor: Next recommended module ready</div>
+              </div>
+            </motion.div>
+
+            {[
+              {
+                icon: ClipboardCheck,
+                title: loc === "kz" ? "Қатысу және кесте" : loc === "en" ? "Attendance & Schedule" : "Посещаемость и расписание",
+                desc:
+                  loc === "kz"
+                    ? "Қатысуды белгілеу, сабақ кестесі және автоматты XP есептеу."
+                    : loc === "en"
+                    ? "One-click attendance, live schedules, and automatic XP rewards."
+                    : "Отметка за секунды, расписание и автоматический XP.",
+              },
+              {
+                icon: Trophy,
+                title: loc === "kz" ? "XP және жетістіктер" : loc === "en" ? "XP & Achievements" : "XP, достижения и рейтинг",
+                desc:
+                  loc === "kz"
+                    ? "Прогресс геймификациясы, жетістіктер және турнирлер."
+                    : loc === "en"
+                    ? "Progress gamification, badges, and Live Academy."
+                    : "Геймификация прогресса, достижения и Live Academy.",
+              },
+              {
+                icon: FolderKanban,
+                title: loc === "kz" ? "Ашық портфолио" : loc === "en" ? "Public Portfolio" : "Публичное портфолио",
+                desc:
+                  loc === "kz"
+                    ? "Оқушылардың /p/slug жеке жоба беттері."
+                    : loc === "en"
+                    ? "Student project showcases at /p/slug with moderation."
+                    : "Персональные витрины проектов /p/slug с модерацией.",
+              },
+              {
+                icon: BarChart3,
+                title: loc === "kz" ? "Аналитика және экспорт" : loc === "en" ? "Analytics & Export" : "Аналитика и Excel",
+                desc:
+                  loc === "kz"
+                    ? "Есептер және Excel форматында экспорттау."
+                    : loc === "en"
+                    ? "Cohort reports and one-click Excel exports."
+                    : "Отчёты по группам и выгрузка в Excel.",
+              },
+            ].map((f, idx) => {
+              const Icon = f.icon;
+              return (
+                <motion.div
+                  key={f.title}
+                  initial={{ opacity: 0, y: 26 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: "some" }}
+                  transition={{ duration: 0.45, delay: idx * 0.07, ease: [0.22, 1, 0.36, 1] }}
+                  className="group rounded-2xl border border-border bg-surface/85 p-5 transition hover:-translate-y-0.5 hover:border-primary/50 sm:backdrop-blur-xl lg:col-span-3"
+                >
+                  <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-elevated text-primary transition group-hover:scale-105">
+                    <Icon className="h-4 w-4" />
+                  </div>
+                  <h3 className="mt-4 font-display text-base font-semibold text-ink">{f.title}</h3>
+                  <p className="mt-1.5 text-xs leading-relaxed text-ink-2">{f.desc}</p>
+                </motion.div>
+              );
+            })}
+          </div>
         </section>
 
-        {/* 05 · FINAL STATEMENT & FOOTER */}
-        <section id="faq" className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-          <ScrollReveal>
-            <div className="mb-6">
-              <p className="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-secondary">05 · Orbit & FAQ</p>
-              <h2 className="mt-2 font-display text-2xl font-semibold tracking-tight sm:text-3xl">
-                {loc === "kz" ? "Жиі қойылатын сұрақтар" : loc === "en" ? "Built for transparency & scale" : "Частые вопросы и архитектура"}
-              </h2>
-            </div>
+        {/* 05 · ORBIT & FAQ */}
+        <section id="faq" className="mx-auto max-w-7xl overflow-x-clip px-4 py-12 sm:px-6 lg:px-8">
+          <motion.div
+            initial={{ opacity: 0, x: -28 }}
+            whileInView={{ opacity: 1, x: 0 }}
+            viewport={{ once: true, amount: "some" }}
+            transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+            className="mb-6"
+          >
+            <p className="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-secondary">05 · Orbit & FAQ</p>
+            <h2 className="mt-2 font-display text-2xl font-semibold tracking-tight sm:text-3xl">
+              {loc === "kz" ? "Жиі қойылатын сұрақтар" : loc === "en" ? "Built for transparency & scale" : "Частые вопросы и архитектура"}
+            </h2>
+          </motion.div>
 
-            {/* 3D Satellite Role Legend */}
-            <div className="mb-6 flex flex-wrap gap-2">
-              {[
-                { dot: "bg-[#6366f1]", label: "SUPER_ADMIN" },
-                { dot: "bg-[#38bdf8]", label: "ADMIN" },
-                { dot: "bg-[#f59e0b]", label: "TEACHER" },
-                { dot: "bg-[#10b981]", label: "STUDENT" },
-                { dot: "bg-[#fb7185]", label: "PARENT" },
-              ].map((s) => (
-                <span key={s.label} className="glass-layer inline-flex items-center gap-2 rounded-full px-3 py-1.5 font-mono text-[11px] text-ink-2">
-                  <span className={`h-2 w-2 rounded-full ${s.dot}`} />
-                  {s.label}
-                </span>
-              ))}
-            </div>
+          {/* 3D Satellite Role Legend */}
+          <div className="mb-6 flex flex-wrap gap-2">
+            {[
+              { dot: "bg-[#6366f1]", label: "SUPER_ADMIN" },
+              { dot: "bg-[#38bdf8]", label: "ADMIN" },
+              { dot: "bg-[#f59e0b]", label: "TEACHER" },
+              { dot: "bg-[#10b981]", label: "STUDENT" },
+              { dot: "bg-[#fb7185]", label: "PARENT" },
+            ].map((s, idx) => (
+              <motion.span
+                key={s.label}
+                initial={{ opacity: 0, scale: 0.86, y: 10 }}
+                whileInView={{ opacity: 1, scale: 1, y: 0 }}
+                viewport={{ once: true, amount: "some" }}
+                transition={{ duration: 0.35, delay: idx * 0.05, ease: [0.22, 1, 0.36, 1] }}
+                className="glass-layer inline-flex items-center gap-2 rounded-full px-3 py-1.5 font-mono text-[11px] text-ink-2"
+              >
+                <span className={`h-2 w-2 rounded-full ${s.dot}`} />
+                {s.label}
+              </motion.span>
+            ))}
+          </div>
 
-            <div className="grid gap-3 md:grid-cols-2">
-              {[
-                {
-                  q: loc === "kz" ? "Қандай рөлдер қолдау табады?" : loc === "en" ? "Which roles are supported?" : "Какие роли поддерживаются?",
-                  a:
-                    loc === "kz"
-                      ? "SUPER_ADMIN, ADMIN, TEACHER, STUDENT және PARENT — әрқайсысының жеке кабинеті мен серверлік құқық тексеруі бар."
-                      : loc === "en"
-                      ? "SUPER_ADMIN, ADMIN, TEACHER, STUDENT, and PARENT — each with scoped views and server-side RBAC."
-                      : "SUPER_ADMIN, ADMIN, TEACHER, STUDENT и PARENT — у каждой роли свой интерфейс и серверная проверка прав RBAC.",
-                },
-                {
-                  q: loc === "kz" ? "Telegram және Excel бар ма?" : loc === "en" ? "Are Telegram and Excel supported?" : "Есть ли Telegram-бот и выгрузка в Excel?",
-                  a:
-                    loc === "kz"
-                      ? "Иә: @EdupulseAiBot хабарламалары және нақты деректерді XLSX форматында экспорттау."
-                      : loc === "en"
-                      ? "Yes: @EdupulseAiBot notifications and live XLSX report exports via ExcelJS."
-                      : "Да: уведомления через @EdupulseAiBot и выгрузка реальных отчётов в XLSX.",
-                },
-                {
-                  q: loc === "kz" ? "Тілдер мен уақыт белдеуі?" : loc === "en" ? "Languages & timezone?" : "Языки и часовой пояс?",
-                  a:
-                    loc === "kz"
-                      ? "Толық RU / KZ / EN локализациясы және Asia/Almaty (Kokshetau, KZT ₸) қолдауы."
-                      : loc === "en"
-                      ? "Full RU / KZ / EN localization with Asia/Almaty timezone and KZT currency support."
-                      : "Полная поддержка RU / KZ / EN, часовой пояс Asia/Almaty и формат KZT ₸.",
-                },
-                {
-                  q: loc === "kz" ? "Деректер қалай қорғалған?" : loc === "en" ? "How is data isolated?" : "Как изолированы данные?",
-                  a:
-                    loc === "kz"
-                      ? "Барлық сұраулар org_id бойынша оқшауланады, ал XP есептеуі қайталанудан қорғалған."
-                      : loc === "en"
-                      ? "All queries are org-scoped with JWT sessions, bcrypt hashing, and idempotent XP rewards."
-                      : "Все запросы изолированы по организации (org_id), сессии JWT с bcrypt и защитой XP от повторного начисления.",
-                },
-              ].map((item) => (
-                <div key={item.q} className="glass-deep rounded-2xl p-5">
-                  <p className="font-display text-sm font-semibold text-ink">{item.q}</p>
-                  <p className="mt-2 text-xs leading-relaxed text-ink-2">{item.a}</p>
-                </div>
-              ))}
-            </div>
-          </ScrollReveal>
+          <div className="grid gap-3 md:grid-cols-2">
+            {[
+              {
+                q: loc === "kz" ? "Қандай рөлдер қолдау табады?" : loc === "en" ? "Which roles are supported?" : "Какие роли поддерживаются?",
+                a:
+                  loc === "kz"
+                    ? "SUPER_ADMIN, ADMIN, TEACHER, STUDENT және PARENT — әрқайсысының жеке кабинеті мен серверлік құқық тексеруі бар."
+                    : loc === "en"
+                    ? "SUPER_ADMIN, ADMIN, TEACHER, STUDENT, and PARENT — each with scoped views and server-side RBAC."
+                    : "SUPER_ADMIN, ADMIN, TEACHER, STUDENT и PARENT — у каждой роли свой интерфейс и серверная проверка прав RBAC.",
+              },
+              {
+                q: loc === "kz" ? "Telegram және Excel бар ма?" : loc === "en" ? "Are Telegram and Excel supported?" : "Есть ли Telegram-бот и выгрузка в Excel?",
+                a:
+                  loc === "kz"
+                    ? "Иә: @EdupulseAiBot хабарламалары және нақты деректерді XLSX форматында экспорттау."
+                    : loc === "en"
+                    ? "Yes: @EdupulseAiBot notifications and live XLSX report exports via ExcelJS."
+                    : "Да: уведомления через @EdupulseAiBot и выгрузка реальных отчётов в XLSX.",
+              },
+              {
+                q: loc === "kz" ? "Тілдер мен уақыт белдеуі?" : loc === "en" ? "Languages & timezone?" : "Языки и часовой пояс?",
+                a:
+                  loc === "kz"
+                    ? "Толық RU / KZ / EN локализациясы және Asia/Almaty (Kokshetau, KZT ₸) қолдауы."
+                    : loc === "en"
+                    ? "Full RU / KZ / EN localization with Asia/Almaty timezone and KZT currency support."
+                    : "Полная поддержка RU / KZ / EN, часовой пояс Asia/Almaty и формат KZT ₸.",
+              },
+              {
+                q: loc === "kz" ? "Деректер қалай қорғалған?" : loc === "en" ? "How is data isolated?" : "Как изолированы данные?",
+                a:
+                  loc === "kz"
+                    ? "Барлық сұраулар org_id бойынша оқшауланады, ал XP есептеуі қайталанудан қорғалған."
+                    : loc === "en"
+                    ? "All queries are org-scoped with JWT sessions, bcrypt hashing, and idempotent XP rewards."
+                    : "Все запросы изолированы по организации (org_id), сессии JWT с bcrypt и защитой XP от повторного начисления.",
+              },
+            ].map((item, idx) => (
+              <motion.div
+                key={item.q}
+                initial={{ opacity: 0, x: idx % 2 === 0 ? -28 : 28 }}
+                whileInView={{ opacity: 1, x: 0 }}
+                viewport={{ once: true, amount: "some" }}
+                transition={{ duration: 0.48, delay: idx * 0.05, ease: [0.22, 1, 0.36, 1] }}
+                className="glass-deep rounded-2xl p-5"
+              >
+                <p className="font-display text-sm font-semibold text-ink">{item.q}</p>
+                <p className="mt-2 text-xs leading-relaxed text-ink-2">{item.a}</p>
+              </motion.div>
+            ))}
+          </div>
         </section>
 
-        <section id="ready" className="mx-auto max-w-7xl px-4 pb-16 pt-10 sm:px-6 lg:px-8">
-          <ScrollReveal>
+        {/* 06 · FINAL CTA */}
+        <section id="ready" className="mx-auto max-w-7xl overflow-x-clip px-4 pb-16 pt-10 sm:px-6 lg:px-8">
+          <motion.div
+            initial={{ opacity: 0, y: 24, scale: 0.96 }}
+            whileInView={{ opacity: 1, y: 0, scale: 1 }}
+            viewport={{ once: true, amount: "some" }}
+            transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+          >
             <div className="glass-liquid flex flex-col items-start justify-between gap-6 rounded-3xl p-8 lg:flex-row lg:items-center lg:p-10">
               <div>
-                <p className="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-primary">05 · Ready</p>
+                <p className="font-mono text-xs font-semibold uppercase tracking-[0.18em] text-primary">06 · Ready</p>
                 <h2 className="mt-2 font-display text-2xl font-semibold sm:text-4xl">
                   {loc === "kz" ? "EduPulse-ке кіруге дайынсыз ба?" : loc === "en" ? "Ready to explore EduPulse?" : "Готовы перейти в рабочее пространство?"}
                 </h2>
@@ -755,7 +848,7 @@ export default function HomePage() {
                 <ArrowRight className="h-4 w-4" />
               </Link>
             </div>
-          </ScrollReveal>
+          </motion.div>
 
           <footer className="mt-12 flex flex-col items-start justify-between gap-4 border-t border-border/60 pt-8 text-xs text-muted sm:flex-row sm:items-center">
             <div className="flex items-center gap-3">
